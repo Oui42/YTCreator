@@ -309,6 +309,9 @@ modelu 0,71; MuseTalk 1.5 — 0,06 s/klatkę 1080p30 (10 s podglądu ≈ 1,5 min
 | 2026-12-13 | Etap 7: lektor i avatar wchodzą do wstępnego montażu jako „nagranie” (słowa z czasami lektora) | Przebitki i XML z Etapu 6 działają bez zmian; bez avatara przebitki pokrywają cały film |
 | 2026-12-13 | Etap 7: avatar z filmu na kanale — ujęcia z analizy stylu, a po pobraniu automatyczny wybór części bez napisów i zmian kadru (porównanie boków kadru z najczęstszym wyglądem tła) | Twórca nie musi nagrywać się osobno; napisy i grafiki z filmu byłyby skopiowane do avatara (zapętlany fragment), a analiza stylu ich nie widzi |
 | 2026-12-13 | Etap 7: okno programu zezwala na mikrofon tylko własnej stronie (WebView2 `PermissionRequested`) | Nagranie zgody bez zewnętrznego rejestratora; pywebview zostawia prośby o uprawnienia bez obsługi |
+| 2026-12-13 | Zakładka „Głos i avatar” (`/glos`) z próbą na wpisanym tekście, poza scenariuszami i montażem | Twórca chce od razu sprawdzić, jak brzmi i wygląda klon, zanim zrobi cały film; próba nie zaśmieca montażu |
+| 2026-12-13 | ChannelAnalyst: rozpoznawanie mowy, gdy YouTube nie da napisów; blokada napisów pamiętana 30 min; brak przeczytanych filmów = błąd z powodem | W spakowanym programie analiza po cichu kończyła się „0 filmów” (YouTube zablokował napisy dla IP), a karta pokazywała „Jeszcze nie znamy Twojego stylu” |
+| 2026-12-13 | Wybór mikrofonu przy nagrywaniu (lista urządzeń, zapamiętany w przeglądarce okna, test poziomu) | Twórca ma kilka mikrofonów (kamerka, słuchawki, pojemnościowy); domyślny systemowy często nie jest tym właściwym |
 
 ## Odpowiedzi użytkownika (2026-12-13)
 

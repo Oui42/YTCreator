@@ -13,7 +13,8 @@
     "channel": "Mój kanał",
     "settings": "Ustawienia",
     "mainMenu": "Główne menu",
-    "cut": "Montaż"
+    "cut": "Montaż",
+    "voice": "Głos i avatar"
   },
   "theme": {
     "label": "Motyw",
@@ -852,7 +853,17 @@
       "stop": "Zatrzymaj ({s})",
       "file": "Wybierz plik",
       "denied": "Brak dostępu do mikrofonu. Zezwól na mikrofon albo wybierz plik z nagraniem.",
-      "tooShort": "Nagraj co najmniej {s} s."
+      "tooShort": "Nagraj co najmniej {s} s.",
+      "device": "Mikrofon:",
+      "default": "Domyślny w systemie",
+      "test": "Sprawdź mikrofon",
+      "testStop": "Zakończ sprawdzanie",
+      "level": "Poziom dźwięku",
+      "quiet": "Cicho — mów bliżej albo wybierz inny mikrofon",
+      "good": "Dobrze słychać",
+      "tooLoud": "Za głośno — odsuń się od mikrofonu",
+      "fallback": "Wybranego mikrofonu nie ma (odłączony?) — nagrywam z domyślnego.",
+      "remembered": "Zapamiętany mikrofon"
     },
     "consent": {
       "title": "Twój głos — zgoda",
@@ -937,5 +948,20 @@
       "needStyle": "Najpierw przeanalizuj styl montażu (Mój kanał → Styl montażu) — wtedy znajdę fragmenty z Twoją twarzą. Możesz też wybrać plik.",
       "used": "Użyty fragment filmu: {from}–{to} (część ujęcia bez napisów i zmian kadru)."
     }
+  },
+  "studio": {
+    "title": "Głos i avatar",
+    "description": "Nagraj zgodę i próbkę głosu, a potem wypróbuj: wpisz dowolny tekst i posłuchaj go Twoim głosem albo zobacz, jak mówi go Twój avatar.",
+    "needVoice": "Gdy nagrasz zgodę i próbkę, pojawi się tu miejsce do wypróbowania głosu i avatara na dowolnym tekście.",
+    "tryTitle": "Wypróbuj na własnym tekście",
+    "tryHelp": "Nic nie trafia do scenariuszy ani montażu — to tylko próba. Liczby i skróty program zamieni na słowa (słownik wymowy jest w ustawieniach głosu wyżej).",
+    "text": "Tekst do przeczytania",
+    "chars": "{n} / {max} znaków",
+    "sample": "Cześć! Dzisiaj pokażę Ci trzy proste sposoby na lepsze kolory w Photoshopie. Zostań do końca, bo ostatni trik oszczędzi Ci mnóstwo czasu.",
+    "withAvatar": "Także z avatarem (Twoja twarz mówi ten tekst)",
+    "read": "Przeczytaj moim głosem",
+    "makeVideo": "Zrób fragment filmu",
+    "time": "Avatar liczy się dłużej: ok. 1–2 minuty na każde 10 sekund mowy (pierwszy raz dochodzi pobranie filmu).",
+    "result": "Ostatnia próba ({s} s)"
   }
 }

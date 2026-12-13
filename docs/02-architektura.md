@@ -265,6 +265,10 @@ godzinie nie uruchamia analizy od razu (pierwsza jutro).
   boki kadru (96×54, 4 kl./s) porównywane z najczęstszym wyglądem tła we wszystkich ujęciach głowy tego filmu
   (próg 5/255); gdy w ujęciu brak 5 s czystego obrazu — najdłuższa czysta część innego ujęcia. API przyjmuje
   tylko `youtube_id` filmów twórcy (`own_video` albo `editing_style`).
+- Próba na wpisanym tekście (zakładka „Głos i avatar”): `POST /api/voice/try` (zadanie „voice”, `ref_id` 0) →
+  `voiceover.try_text` czyta tekst głosem twórcy i opcjonalnie robi avatara (`avatar.render`, wspólne z lektorem);
+  pliki w `<dane>/voice/<kanał>/proba/` (proba.wav, proba.mp4), opis ostatniej próby w `channel_profile.voice.try`,
+  odczyt `GET /api/voice/try/audio|video`.
 - Mikrofon w oknie programu: pywebview nie obsługuje próśb WebView2 o uprawnienia, więc `desktop/permissions.py`
   podpina `CoreWebView2.PermissionRequested` i zezwala na mikrofon tylko stronie programu (`http://127.0.0.1:<port>`).
 

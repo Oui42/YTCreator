@@ -120,6 +120,18 @@ potem materiały źródłowe. Status sprzętu/modelu w rogu (zielony/żółty/cz
   („Wybierz folder” w programie okienkowym, „Dodaj moje pliki”: pliki `przebitka-NN…` po numerze, pozostałe
   nagrania po kolei). Pobrany ponownie XML zawiera przebitki na V2.
 
+### Głos i avatar (etap 7) — `/glos`
+- Pozycja „Głos i avatar” w menu (pod „Mój kanał”). Bez dodatku: karta dodatku z przyciskiem pobrania.
+- Karta „Twój głos — zgoda” (ta sama co na ekranie lektora: zgoda, próbka, brzmienie, słownik wymowy).
+- Przy każdym nagrywaniu: lista „Mikrofon:” (domyślny w systemie albo konkretne urządzenie — kamerka, słuchawki,
+  mikrofon pojemnościowy; wybór zapamiętany na tym komputerze), „Sprawdź mikrofon” ze wskaźnikiem poziomu
+  („Cicho” / „Dobrze słychać” / „Za głośno”), ten sam wskaźnik w trakcie nagrania. Odłączony mikrofon → nagranie
+  z domyślnego z informacją.
+- **Wypróbuj na własnym tekście** (po zgodzie): pole tekstu (do 1500 znaków, licznik), „Także z avatarem”
+  (wybór twarzy jak w karcie lektora: ujęcie z filmu na kanale albo plik + „Od”/„Do”), przycisk „Przeczytaj
+  moim głosem” / „Zrób fragment filmu”, postęp, odtwarzacz ostatniej próby i „Użyty fragment filmu”. Próba nie
+  trafia do scenariuszy ani montażu (`<dane>/voice/<kanał>/proba/`, tylko ostatnia).
+
 ### Lektor (etap 7) — `/scenariusze/:id/lektor`
 - Otwierany przyciskiem „Lektor (Twój głos)” w edytorze scenariusza. Bez dodatku: karta „Dodatek „Głos i avatar””
   (rozmiar, licencja MIT i znak wodny, „Pobierz i zainstaluj”, postęp).
@@ -165,6 +177,8 @@ potem materiały źródłowe. Status sprzętu/modelu w rogu (zielony/żółty/cz
 
 ### Mój kanał
 - Podsumowanie: liczba filmów, najlepsze formaty, mapa poruszonych tematów (chmura/lista), opis stylu.
+- **Twój styl:** „Przeanalizuj mój styl” z paskiem postępu; gdy analiza nie przeczyta żadnego filmu — komunikat
+  z powodem (np. blokada napisów przez YouTube) zamiast „Jeszcze nie znamy Twojego stylu”.
 - Lista filmów z wynikami względem średniej kanału. Przycisk „Synchronizuj kanał”.
 - **Styl montażu (etap 5):** „Przeanalizuj montaż” → opis tempa i 4 liczby (średnie ujęcie, cięcia na minutę,
   typowa pauza, udział mowy) z listą filmów, z których policzono.

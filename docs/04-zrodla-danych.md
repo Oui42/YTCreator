@@ -16,7 +16,7 @@ Dwie ścieżki — aplikacja ma działać także **bez klucza API**.
 | Statystyki filmów | `videos.list` do 50 ID naraz (1 jedn.) | `yt-dlp --dump-json` (wolniej) |
 | Średnie kanału (do outlier score) | `channels.list` + ostatnie uploady | yt-dlp na liście uploadów |
 | Kanał użytkownika | jak wyżej | jak wyżej |
-| Transkrypcje | API nie daje cudzych napisów | `youtube-transcript-api` lub `yt-dlp --write-auto-subs --skip-download` |
+| Transkrypcje | API nie daje cudzych napisów; przy wielu zapytaniach YouTube czasowo blokuje napisy dla IP (`IpBlocked`, 429 — także przez yt-dlp) | `youtube-transcript-api`; po blokadzie 30 min przerwy (`youtube.captions_blocked`), zapas: rozpoznawanie mowy z audio (audio pobiera się normalnie) |
 
 **Stan etapu 1 (bez klucza):** RSS kanału jest głównym źródłem (data, wyświetlenia, opis, miniatura —
 ok. 0,3 s/kanał). yt-dlp służy do: rozpoznania kanału z linku, listy filmów kanału twórcy

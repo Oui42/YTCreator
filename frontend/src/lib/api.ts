@@ -1067,6 +1067,16 @@ export interface VoiceProfile {
   lexicon: Record<string, string> | null;
   settings: Partial<VoiceSettings>;
   ready: boolean;
+  /** The last typed-text try (the "Voice and avatar" tab). */
+  try: {
+    text: string;
+    duration: number;
+    video: boolean;
+    youtube_id?: string | null;
+    source_name?: string;
+    start_s?: number;
+    end_s?: number;
+  } | null;
 }
 
 /** A talking-head fragment of the creator's own video (from the editing-style analysis). */
@@ -1151,6 +1161,14 @@ export const voiceApi = {
   create: (scriptId: number) => request<Job>(`/api/scripts/${scriptId}/voiceovers`, { method: "POST" }),
   remove: (id: number) => request<{ ok: boolean }>(`/api/voiceovers/${id}`, { method: "DELETE" }),
   installAvatar: () => request<Job>("/api/voice/avatar/install", { method: "POST" }),
+  tryText: (body: {
+    text: string;
+    avatar: boolean;
+    youtube_id?: string;
+    source_path?: string;
+    start_s?: number;
+    end_s?: number;
+  }) => request<Job>("/api/voice/try", { method: "POST", ...json(body) }),
   avatarFootage: () => request<{ analyzed: boolean; items: AvatarFootage[] }>("/api/voice/avatar/footage"),
   avatar: (
     id: number,
@@ -1164,5 +1182,7 @@ export const voiceUrls = {
   preview: (v: string | number) => `/api/voice/preview/audio?v=${v}`,
   audio: (id: number) => `/api/voiceovers/${id}/audio`,
   srt: (id: number) => `/api/voiceovers/${id}/srt`,
+  tryAudio: (v: string | number) => `/api/voice/try/audio?v=${v}`,
+  tryVideo: (v: string | number) => `/api/voice/try/video?v=${v}`,
   avatarPreview: (id: number, v: string | number) => `/api/voiceovers/${id}/avatar/preview?v=${v}`,
 };

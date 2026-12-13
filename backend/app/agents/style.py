@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections import Counter
 from typing import Any, Literal
 
@@ -15,7 +16,10 @@ from app.db.models import ChannelProfile, OwnVideo, utcnow
 from app.db.session import get_engine
 from app.llm.profiles import Role
 from app.llm.service import chat_json, render_prompt, untrusted
+from app.services import asr
 from app.services.embeddings import forget
+
+log = logging.getLogger("ytcreator.style")
 
 STYLE_VIDEOS = 6  # transcripts analysed per run (top by views + most recent)
 OPENING_CHARS = 3500
@@ -93,6 +97,26 @@ def style_text(profile: ChannelProfile) -> str:
     return "\n".join(lines)
 
 
+LISTEN_MODEL = "base"  # small speech recognition model (also used for the voice consent)
+LISTEN_MINUTES = 12  # the creator's videos: opening and closing are what the style needs
+
+
+def _listen(video_id: str, lang: str) -> str | None:
+    """The video's words from its audio (faster-whisper on CPU), when captions are not available."""
+    if not asr.package_available():
+        return None
+    name = asr.ready()
+    if name is None:
+        try:
+            if not asr.downloaded(LISTEN_MODEL):
+                asr.download(LISTEN_MODEL)
+        except Exception as exc:  # noqa: BLE001 — offline: no fallback
+            log.warning("Model rozpoznawania mowy: %s", exc)
+            return None
+        name = LISTEN_MODEL
+    return asr.transcribe_video(video_id, lang, name, LISTEN_MINUTES)
+
+
 async def analyze_style(
     ctx: JobContext, profile_id: int, start: float = 0.0, span: float = 1.0
 ) -> dict[str, Any]:
@@ -112,6 +136,9 @@ async def analyze_style(
         fetched: str | None = v.transcript or await asyncio.to_thread(
             youtube.transcript, v.youtube_id, [lang], 20_000
         )
+        if not fetched:  # no captions (or YouTube refuses them): listen to the video on this computer
+            step(0.85 * i / max(len(videos), 1), f"Słucham Twojego filmu (bez napisów): {v.title[:50]}…")
+            fetched = await asyncio.to_thread(_listen, v.youtube_id, lang)
         if not fetched:
             continue
         text = fetched
@@ -138,8 +165,15 @@ async def analyze_style(
         notes.append({"title": v.title, **result.model_dump()})
 
     if not notes:
-        step(1.0, "Brak transkrypcji Twoich filmów — styl uzupełnisz ręcznie")
-        return {"videos": 0}
+        reason = (
+            "YouTube chwilowo blokuje pobieranie napisów (za dużo zapytań), a rozpoznawanie mowy "
+            "się nie udało. Spróbuj za godzinę albo uzupełnij styl ręcznie."
+            if youtube.captions_blocked()
+            else "Nie udało się przeczytać żadnego Twojego filmu (brak napisów i rozpoznawania mowy). "
+            "Styl możesz uzupełnić ręcznie."
+        )
+        step(1.0, reason)
+        return {"videos": 0, "reason": reason}
 
     step(0.88, "AI opisuje Twój styl…")
     prompt = render_prompt("style_guide", channel_name=channel_name, niche=niche, notes=notes)

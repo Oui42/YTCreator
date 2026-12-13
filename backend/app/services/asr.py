@@ -154,9 +154,11 @@ def transcribe_words(
     return words
 
 
-def transcribe_video(video_id: str, language: str | None) -> str | None:
-    """Blocking; call in a thread. Returns None when ASR is off or failed."""
-    name = ready()
+def transcribe_video(
+    video_id: str, language: str | None, name: str | None = None, max_minutes: int = MAX_MINUTES
+) -> str | None:
+    """Blocking; call in a thread. Returns None when ASR is off or failed. `name` overrides the settings."""
+    name = name or ready()
     if name is None:
         return None
     with _lock, tempfile.TemporaryDirectory(prefix="ytc-asr-") as tmp:
@@ -164,7 +166,7 @@ def transcribe_video(video_id: str, language: str | None) -> str | None:
             audio = fetch_audio(video_id, Path(tmp))
             if audio is None:
                 return None
-            text = transcribe_file(audio, name, language)
+            text = transcribe_file(audio, name, language, max_minutes)
         except Exception as exc:  # noqa: BLE001 — a failed transcription must not stop the run
             log.warning("Rozpoznawanie mowy %s: %s", video_id, exc)
             return None

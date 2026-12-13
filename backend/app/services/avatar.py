@@ -263,6 +263,54 @@ def _set(vo_id: int, **fields: Any) -> dict[str, Any]:
         return dict(vo.avatar)
 
 
+async def render(
+    ctx: JobContext,
+    profile_id: int,
+    audio: str,
+    out: Path,
+    source: Path | None,
+    youtube_id: str | None,
+    start_s: float,
+    end_s: float,
+    preview_s: float,
+    start: float = 0.0,
+    span: float = 1.0,
+) -> tuple[dict[str, Any], Path, float, float]:
+    """The face (own file or channel video) lip-synced to `audio` → (worker result, source, start, end)."""
+    if not rt.component_ready(COMPONENT):
+        raise RuntimeError("Najpierw pobierz model avatara.")
+    if youtube_id:  # the channel's video: download once, then the part without captions or reframing
+        with Session(get_engine()) as s:
+            profile = s.get(ChannelProfile, profile_id)
+            pool = head_shots(profile.editing_style or {}, youtube_id) if profile else []
+        ctx.progress(start, "Pobieram Twój film z kanału…", force=True)
+        source = await asyncio.to_thread(fetch_footage, profile_id, youtube_id)
+        ctx.progress(start + 0.03 * span, "Szukam fragmentu bez napisów i zmian kadru…", force=True)
+        start_s, end_s = await asyncio.to_thread(clean_range, source, start_s, end_s, pool)
+        start, span = start + 0.05 * span, span * 0.95
+    assert source is not None
+    job = {
+        "task": "avatar",
+        "source": str(source),
+        "start_s": start_s,
+        "end_s": end_s,
+        "audio": audio,
+        "out": str(out),
+        "preview_s": preview_s,
+    }
+    async with ctx.llm():
+        result = await rt.run_worker(
+            ctx,
+            worker_script(),
+            job,
+            out.parent / f"avatar_{int(time.time())}.job.json",
+            start,
+            span,
+            "Tworzę avatara…",
+        )
+    return result, source, start_s, end_s
+
+
 async def run(
     ctx: JobContext,
     vo_id: int,
@@ -275,61 +323,40 @@ async def run(
     with Session(get_engine()) as s:
         vo = s.get(Voiceover, vo_id)
         assert vo is not None
-        audio = vo.audio_path
+        audio = vo.audio_path or ""
         profile_id = vo.profile_id
-        profile = s.get(ChannelProfile, vo.profile_id)
-        pool = head_shots(profile.editing_style or {}, youtube_id) if profile and youtube_id else []
         script = s.get(Script, vo.script_id)
         title = script.title if script else "avatar"
-    if not rt.component_ready(COMPONENT):
-        raise RuntimeError("Najpierw pobierz model avatara.")
     folder = avatar_dir(vo_id)
     out = folder / ("avatar_podglad.mp4" if preview else "avatar.mp4")
     name = f"youtu.be/{youtube_id}" if youtube_id else source.name if source else ""
     previous = _set(vo_id, status="processing", error="", source_name=name, youtube_id=youtube_id)
-    job: dict[str, Any] = {}
     try:
-        if youtube_id:  # the channel's video: download once, then the part without captions or reframing
-            ctx.progress(0.0, "Pobieram Twój film z kanału…", force=True)
-            source = await asyncio.to_thread(fetch_footage, profile_id, youtube_id)
-            ctx.progress(0.03, "Szukam fragmentu bez napisów i zmian kadru…", force=True)
-            start_s, end_s = await asyncio.to_thread(clean_range, source, start_s, end_s, pool)
-    except BaseException as exc:
-        _set(vo_id, **_after_failure(previous, exc))
-        raise
-    assert source is not None
-    job = {
-        "task": "avatar",
-        "source": str(source),
-        "start_s": start_s,
-        "end_s": end_s,
-        "audio": audio,
-        "out": str(out),
-        "preview_s": PREVIEW_S if preview else 0,
-    }
-    try:
-        async with ctx.llm():
-            result = await rt.run_worker(
-                ctx,
-                worker_script(),
-                job,
-                folder / f"avatar_{int(time.time())}.job.json",
-                0.05 if youtube_id else 0.0,
-                0.97,
-                "Tworzę avatara…",
-            )
+        result, used, start_s, end_s = await render(
+            ctx,
+            profile_id,
+            audio,
+            out,
+            source,
+            youtube_id,
+            start_s,
+            end_s,
+            PREVIEW_S if preview else 0,
+            0.0,
+            0.97,
+        )
     except BaseException as exc:
         _set(vo_id, **_after_failure(previous, exc))
         raise
     if preview:
-        _set(vo_id, status="preview", preview_path=str(out), source=str(source), start_s=start_s, end_s=end_s)
+        _set(vo_id, status="preview", preview_path=str(out), source=str(used), start_s=start_s, end_s=end_s)
         return {"preview": True, "seconds_per_frame": result.get("seconds_per_frame")}
     _set(
         vo_id,
         status="done",
         path=str(out),
         media=result["media"],
-        source=str(source),
+        source=str(used),
         start_s=start_s,
         end_s=end_s,
         duration=result["media"]["duration"],

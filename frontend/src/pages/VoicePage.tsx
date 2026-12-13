@@ -16,6 +16,7 @@ import {
   Trash2,
   UserRound,
   MonitorPlay,
+  Volume2,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
@@ -32,6 +33,7 @@ import {
 import { contentKeys, useActiveJob, useLastJob, useProfile } from "../lib/events";
 import { blobToBase64, canPickPaths, pickPath, saveBlob } from "../lib/files";
 import { slugify } from "../lib/format";
+import { openMicrophone, useLevel, useMicrophones, type Microphone } from "../lib/microphones";
 import AvatarSection from "./AvatarSection";
 
 function clock(seconds: number): string {
@@ -144,11 +146,13 @@ export function AddonCard({ status, compact }: { status: VoiceStatus; compact?: 
 
 // ---------------- microphone ----------------
 
-function useRecorder() {
+function useRecorder(deviceId: string) {
   const [recording, setRecording] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [blob, setBlob] = useState<Blob | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [stream, setStream] = useState<MediaStream | null>(null);
   const rec = useRef<MediaRecorder | null>(null);
   const timer = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
 
@@ -156,20 +160,22 @@ function useRecorder() {
 
   const start = async () => {
     setError(null);
+    setNote(null);
     setBlob(null);
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true },
-      });
-      const r = new MediaRecorder(stream);
+      const { stream: s, fallback } = await openMicrophone(deviceId);
+      if (fallback) setNote(t("voice.mic.fallback"));
+      const r = new MediaRecorder(s);
       const parts: Blob[] = [];
       r.ondataavailable = (e) => e.data.size && parts.push(e.data);
       r.onstop = () => {
-        stream.getTracks().forEach((tr) => tr.stop());
+        s.getTracks().forEach((tr) => tr.stop());
+        setStream(null);
         setBlob(new Blob(parts, { type: r.mimeType || "audio/webm" }));
       };
       r.start();
       rec.current = r;
+      setStream(s);
       setSeconds(0);
       setRecording(true);
       const t0 = Date.now();
@@ -183,7 +189,99 @@ function useRecorder() {
     rec.current?.stop();
     setRecording(false);
   };
-  return { recording, seconds, blob, error, start, stop, clear: () => setBlob(null) };
+  return { recording, seconds, blob, error, note, stream, start, stop, clear: () => setBlob(null) };
+}
+
+/** A bar showing how loud the microphone hears the creator (too quiet / good / too loud). */
+function LevelMeter({ stream }: { stream: MediaStream | null }) {
+  const level = useLevel(stream);
+  const pct = Math.min(100, Math.round(Math.sqrt(level) * 100));
+  const colour = level > 0.95 ? "bg-red-500" : level > 0.08 ? "bg-emerald-500" : "bg-zinc-400";
+  return (
+    <div className="flex items-center gap-2 text-xs muted" aria-label={t("voice.mic.level")}>
+      <div className="h-2 w-48 overflow-hidden rounded bg-zinc-200 dark:bg-zinc-800">
+        <div className={`h-full ${colour} transition-[width] duration-75`} style={{ width: `${pct}%` }} />
+      </div>
+      {level > 0.95 ? t("voice.mic.tooLoud") : level > 0.08 ? t("voice.mic.good") : t("voice.mic.quiet")}
+    </div>
+  );
+}
+
+/** Which microphone records (webcam, headset, studio mic…), with a level test before recording. */
+function MicPicker({
+  mics,
+  selected,
+  onChoose,
+  onOpen,
+  disabled,
+}: {
+  mics: Microphone[];
+  selected: string;
+  onChoose: (id: string) => void;
+  onOpen: () => void;
+  disabled: boolean;
+}) {
+  const [test, setTest] = useState<MediaStream | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const stopTest = () => {
+    test?.getTracks().forEach((tr) => tr.stop());
+    setTest(null);
+  };
+  useEffect(() => () => test?.getTracks().forEach((tr) => tr.stop()), [test]);
+  useEffect(() => {
+    if (disabled) stopTest();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [disabled]);
+  const startTest = async (id: string) => {
+    setError(null);
+    try {
+      setTest((await openMicrophone(id)).stream);
+      onOpen();
+    } catch {
+      setError(t("voice.mic.denied"));
+    }
+  };
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="flex items-center gap-2 text-sm">
+          <span className="font-medium">{t("voice.mic.device")}</span>
+          <select
+            className="input w-auto max-w-sm py-1"
+            value={selected}
+            disabled={disabled}
+            onFocus={onOpen}
+            onChange={(e) => {
+              onChoose(e.target.value);
+              if (test) {
+                stopTest();
+                void startTest(e.target.value);
+              }
+            }}
+          >
+            <option value="">{t("voice.mic.default")}</option>
+            {selected && !mics.some((m) => m.id === selected) && <option value={selected}>{t("voice.mic.remembered")}</option>}
+            {mics.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          type="button"
+          className="btn-ghost text-sm"
+          disabled={disabled}
+          onClick={() => (test ? stopTest() : void startTest(selected))}
+        >
+          <Volume2 className="h-4 w-4" aria-hidden />
+          {test ? t("voice.mic.testStop") : t("voice.mic.test")}
+        </button>
+      </div>
+      {test && <LevelMeter stream={test} />}
+      {error && <p className="text-sm text-red-600">{error}</p>}
+    </div>
+  );
 }
 
 async function blobBody(blob: Blob): Promise<RecordingBody> {
@@ -203,12 +301,20 @@ function RecordingInput({
   submitLabel: string;
   minSeconds: number;
 }) {
-  const mic = useRecorder();
+  const { mics, selected, choose, refresh } = useMicrophones();
+  const mic = useRecorder(selected);
   const fileInput = useRef<HTMLInputElement>(null);
   const url = mic.blob ? URL.createObjectURL(mic.blob) : null;
   useEffect(() => () => void (url && URL.revokeObjectURL(url)), [url]);
   return (
     <div className="space-y-3">
+      <MicPicker
+        mics={mics}
+        selected={selected}
+        onChoose={choose}
+        onOpen={() => void refresh(mics.some((m) => m.label.startsWith("Mikrofon ")) || !mics.length)}
+        disabled={busy || mic.recording}
+      />
       <div className="flex flex-wrap items-center gap-2">
         {mic.recording ? (
           <button type="button" className="btn-primary bg-red-600 hover:bg-red-700" onClick={mic.stop}>
@@ -247,6 +353,8 @@ function RecordingInput({
           }}
         />
       </div>
+      {mic.recording && <LevelMeter stream={mic.stream} />}
+      {mic.note && <p className="text-sm text-amber-700 dark:text-amber-300">{mic.note}</p>}
       {mic.error && <p className="text-sm text-red-600">{mic.error}</p>}
       {mic.blob && url && !mic.recording && (
         <div className="flex flex-wrap items-center gap-3">
@@ -269,7 +377,7 @@ function RecordingInput({
 
 // ---------------- the creator's voice ----------------
 
-function VoiceCard({ status }: { status: VoiceStatus }) {
+export function VoiceCard({ status }: { status: VoiceStatus }) {
   const qc = useQueryClient();
   const job = useActiveJob("voice");
   const last = useLastJob("voice");
@@ -342,7 +450,7 @@ function VoiceCard({ status }: { status: VoiceStatus }) {
           </div>
         </>
       )}
-      {job && job.type === "voice" && (
+      {job && job.type === "voice" && job.ref_id !== 0 && (
         <div className="max-w-md">
           <ProgressBar value={job.progress} />
           <p className="mt-1 text-sm muted">{job.message}</p>

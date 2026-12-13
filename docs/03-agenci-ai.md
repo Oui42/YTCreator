@@ -134,6 +134,11 @@ dotychczasowej i siły trendu jego źródeł (0,35–0,9).
   podsumowanie stylu (sposób zwracania się do widza, długość zdań, typowe zwroty, humor, struktura intro).
 - Style summary + 1–2 krótkie fragmenty transkrypcji jako przykłady stylu do promptu scenarzysty (few-shot).
 
+**Bez napisów** (2026-12-13): gdy YouTube nie da napisów (brak albo blokada „za dużo zapytań”), ChannelAnalyst
+rozpoznaje mowę z audio filmu (faster-whisper na CPU: model z ustawień albo „base”, ok. 150 MB, pierwsze 12 min;
+3,5-minutowy film w ok. 10 s). Gdy nie przeczyta żadnego filmu, zadanie kończy się błędem z powodem (karta „Twój
+styl” go pokazuje), a nie pustym sukcesem.
+
 **Stan w etapie 2** (`agents/style.py`): 6 własnych filmów (połowa najpopularniejszych, połowa najnowszych);
 dla każdego `fast` robi notatki z początku i końca transkrypcji (`own_video_notes.md`: streszczenie, tematy,
 otwarcie, zakończenie, nawyki językowe, forma zwracania się), potem `main` składa opis stylu

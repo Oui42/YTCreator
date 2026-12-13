@@ -458,6 +458,72 @@ async def install_avatar() -> Job:
     return jobs.submit("avatar-install", "Pobieranie modelu avatara", fn)
 
 
+class TryIn(BaseModel):
+    text: str = Field(min_length=1, max_length=vo_agent.TRY_MAX_CHARS)
+    avatar: bool = False
+    source_path: str = Field(default="", max_length=1000)
+    youtube_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{11}$")
+    start_s: float = Field(default=0.0, ge=0, le=36_000)
+    end_s: float = Field(default=0.0, ge=0, le=36_000)
+
+
+async def _face_source(
+    session: Any, p: ChannelProfile, youtube_id: str | None, source_path: str
+) -> Path | None:
+    """The creator's own face only: a channel video of theirs or a local recording."""
+    if youtube_id:
+        own = {v.youtube_id for v in session.exec(select(OwnVideo).where(OwnVideo.profile_id == p.id))}
+        own |= {str(v.get("youtube_id")) for v in (p.editing_style or {}).get("videos") or []}
+        if youtube_id not in own:
+            raise HTTPException(status_code=422, detail="Avatara robię tylko z filmów Twojego kanału.")
+        return None
+    source = Path(source_path.strip().strip('"'))
+    if source.suffix.lower() not in av.VIDEO_EXT or not await asyncio.to_thread(source.is_file):
+        raise HTTPException(status_code=422, detail="Wybierz plik nagrania (np. MP4, MOV, MKV).")
+    return source
+
+
+@router.post("/voice/try")
+async def try_voice(body: TryIn, session: SessionDep) -> Job:
+    """Typed text in the creator's voice (and avatar) — to play with before making a whole video."""
+    p = require_profile(session)
+    assert p.id is not None
+    _need_voice(p)
+    _busy(p.id)
+    if jobs.active("avatar", p.id):
+        raise HTTPException(status_code=409, detail="Poczekaj, aż skończy się bieżące zadanie.")
+    face: dict[str, Any] | None = None
+    if body.avatar:
+        if not av.status()["installed"]:
+            raise HTTPException(status_code=409, detail="Najpierw pobierz model avatara.")
+        source = await _face_source(session, p, body.youtube_id, body.source_path)
+        face = {
+            "youtube_id": body.youtube_id,
+            "source_path": str(source) if source else "",
+            "start_s": body.start_s,
+            "end_s": body.end_s,
+        }
+    pid, text = p.id, body.text
+
+    async def fn(ctx: Any) -> dict[str, Any]:
+        return await vo_agent.try_text(ctx, pid, text, face)
+
+    title = "Próba głosu i avatara" if face else "Próba głosu"
+    return jobs.submit("voice", title, fn, pid, PRIORITY_INTERACTIVE, ref_id=0)
+
+
+@router.get("/voice/try/{kind}")
+def try_file(kind: str, session: SessionDep) -> FileResponse:
+    names = {"audio": ("proba.wav", "audio/wav"), "video": ("proba.mp4", "video/mp4")}
+    if kind not in names:
+        raise HTTPException(status_code=404, detail="Nie ma takiego pliku.")
+    name, media = names[kind]
+    path = vo_agent.try_dir(_profile_id(session)) / name
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="Nie ma jeszcze próby.")
+    return FileResponse(path, media_type=media)
+
+
 @router.get("/voice/avatar/footage")
 def avatar_footage(session: SessionDep) -> dict[str, Any]:
     """Talking-head fragments of the creator's own videos to make the avatar from (best first)."""
@@ -485,17 +551,8 @@ async def make_avatar(vo_id: int, body: AvatarIn, session: SessionDep) -> Job:
         raise HTTPException(status_code=409, detail="Lektor nie jest jeszcze gotowy.")
     if jobs.active("avatar", vo.profile_id) or jobs.active("voice", vo.profile_id):
         raise HTTPException(status_code=409, detail="Poczekaj, aż skończy się bieżące zadanie.")
-    source: Path | None = None
     youtube_id = body.youtube_id
-    if youtube_id:  # only the creator's own videos — the face must be theirs
-        own = {v.youtube_id for v in session.exec(select(OwnVideo).where(OwnVideo.profile_id == p.id))}
-        own |= {str(v.get("youtube_id")) for v in (p.editing_style or {}).get("videos") or []}
-        if youtube_id not in own:
-            raise HTTPException(status_code=422, detail="Avatara robię tylko z filmów Twojego kanału.")
-    else:
-        source = Path(body.source_path.strip().strip('"'))
-        if source.suffix.lower() not in av.VIDEO_EXT or not await asyncio.to_thread(source.is_file):
-            raise HTTPException(status_code=422, detail="Wybierz plik nagrania (np. MP4, MOV, MKV).")
+    source = await _face_source(session, p, youtube_id, body.source_path)
     vo_ref, preview, start, end = vo_id, body.preview, body.start_s, body.end_s
 
     async def fn(ctx: Any) -> dict[str, Any]:

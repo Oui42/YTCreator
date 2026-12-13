@@ -14,6 +14,7 @@ const ScriptEditorPage = lazy(() => import("./pages/ScriptEditorPage"));
 const TitleThumbPage = lazy(() => import("./pages/TitleThumbPage"));
 const RoughCutPage = lazy(() => import("./pages/RoughCutPage"));
 const VoicePage = lazy(() => import("./pages/VoicePage"));
+const VoiceStudioPage = lazy(() => import("./pages/VoiceStudioPage"));
 
 export default function App() {
   return (
@@ -58,6 +59,14 @@ export default function App() {
         <Route path="filmy" element={<MaterialsPage key="video" kind="video" />} />
         <Route path="trendy" element={<TrendsPage />} />
         <Route path="trendy/:id" element={<TrendsPage />} />
+        <Route
+          path="glos"
+          element={
+            <Suspense fallback={null}>
+              <VoiceStudioPage />
+            </Suspense>
+          }
+        />
         <Route path="kanal" element={<ChannelPage />} />
         <Route path="kanal/nowy" element={<Navigate to="/start?nowy=1" replace />} />
         <Route path="start" element={<WizardPage />} />

@@ -1,5 +1,6 @@
 import clsx from "clsx";
 import {
+  Mic,
   FileText,
   LayoutDashboard,
   Lightbulb,
@@ -41,6 +42,7 @@ const groups: NavItem[][] = [
     { to: "/filmy", label: t("nav.videos"), icon: PlaySquare },
     { to: "/trendy", label: t("nav.trends"), icon: TrendingUp },
     { to: "/kanal", label: t("nav.channel"), icon: Tv },
+    { to: "/glos", label: t("nav.voice"), icon: Mic },
   ],
   [{ to: "/ustawienia", label: t("nav.settings"), icon: Settings }],
 ];

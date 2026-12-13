@@ -358,6 +358,7 @@ function StyleSection({ profile }: { profile: ChannelProfile }) {
   const styleJob = useActiveJob("style");
   const channelJob = useActiveJob("channel");
   const running = styleJob ?? channelJob;
+  const lastStyle = useLastJob("style");
   const current = guide ?? profile.style_guide ?? {};
   const empty = !Object.values(profile.style_guide ?? {}).some((v) => (Array.isArray(v) ? v.length : v));
 
@@ -388,7 +389,14 @@ function StyleSection({ profile }: { profile: ChannelProfile }) {
           {t(empty ? "pages.channel.styleAnalyze" : "pages.channel.styleReanalyze")}
         </button>
       </div>
+      {running && (
+        <div className="max-w-lg">
+          <ProgressBar value={running.progress} />
+          <p className="mt-1 text-sm muted">{running.message}</p>
+        </div>
+      )}
       <ErrorNote error={analyze.error} />
+      {!running && lastStyle?.status === "failed" && <ErrorNote error={lastStyle.error} />}
       {empty && !running ? (
         <p className="muted">{t("pages.channel.styleEmpty")}</p>
       ) : (

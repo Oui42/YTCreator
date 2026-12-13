@@ -146,7 +146,7 @@ lines; w spec w `datas`, wyłączone z mypy). Zgoda i próbka głosu (`services/
 faster-whisper „base”, enkoder mówcy Chatterboxa, próg 0,82), tekst do czytania (`services/speech_text.py`,
 `num2words`), lektor → wstępny montaż (`agents/voiceover.py`, tabela `voiceover`, migracja 0008), avatar MuseTalk 1.5
 bez mmcv/ffmpeg (`services/avatar.py`; twarz także z filmu kanału — `footage`/`clean_range`), mikrofon w oknie
-programu (`desktop/permissions.py`), API `app/api/voice.py`, ekran `/scenariusze/:id/lektor`. Chatterbox z
+programu (`desktop/permissions.py`), API `app/api/voice.py`, ekrany `/scenariusze/:id/lektor` i `/glos` (próba na wpisanym tekście, `voiceover.try_text`). Chatterbox z
 przypiętego commita GitHuba (`--no-deps`). Zgody nie wolno „nagrywać” syntezą mowy — test robi twórca. Testy:
 `tests/test_stage7.py` (workery i ASR podmienione).
 

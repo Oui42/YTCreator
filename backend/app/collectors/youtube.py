@@ -8,6 +8,7 @@ from __future__ import annotations
 import calendar
 import logging
 import re
+import time
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
@@ -18,6 +19,15 @@ import yt_dlp
 from youtube_transcript_api import YouTubeTranscriptApi
 
 log = logging.getLogger("ytcreator.youtube")
+
+BLOCK_PAUSE_S = 30 * 60  # YouTube refused captions (too many requests): do not ask again for a while
+_blocked_until = 0.0
+
+
+def captions_blocked() -> bool:
+    """True while YouTube refuses captions to this computer (more requests would lengthen the block)."""
+    return time.monotonic() < _blocked_until
+
 
 USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) YTCreator/0.1"
 _CHANNEL_ID = re.compile(r"^UC[\w-]{22}$")
@@ -200,6 +210,9 @@ def video_details(video_id: str) -> dict[str, Any]:
 
 def transcript(video_id: str, preferred: list[str] | None = None, max_chars: int = 60_000) -> str | None:
     """Plain transcript text in the original or a preferred language; None when unavailable."""
+    global _blocked_until
+    if captions_blocked():
+        return None
     api = YouTubeTranscriptApi()
     try:
         listing = api.list(video_id)
@@ -214,5 +227,10 @@ def transcript(video_id: str, preferred: list[str] | None = None, max_chars: int
         text = " ".join(s.text.replace("\n", " ") for s in fetched)
         return re.sub(r"\s+", " ", text).strip()[:max_chars] or None
     except Exception as exc:  # noqa: BLE001 — library raises many types (disabled, blocked, not found…)
-        log.info("Brak transkrypcji %s: %s", video_id, exc.__class__.__name__)
+        name = exc.__class__.__name__
+        if name in ("IpBlocked", "RequestBlocked", "TooManyRequests") or "429" in str(exc)[:2000]:
+            _blocked_until = time.monotonic() + BLOCK_PAUSE_S
+            log.warning("YouTube chwilowo blokuje napisy (%s) — przerwa %d min", name, BLOCK_PAUSE_S // 60)
+        else:
+            log.info("Brak transkrypcji %s: %s", video_id, name)
         return None

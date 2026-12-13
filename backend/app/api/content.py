@@ -213,7 +213,10 @@ async def analyze_style(session: SessionDep) -> Job:
     assert pid is not None
 
     async def fn(ctx: Any) -> dict[str, Any]:
-        return await style_agent.analyze_style(ctx, pid)
+        result = await style_agent.analyze_style(ctx, pid)
+        if not result.get("videos"):  # shown on the "Your style" card instead of a silent success
+            raise RuntimeError(result.get("reason") or "Nie udało się przeczytać Twoich filmów.")
+        return result
 
     return jobs.submit("style", "Analiza Twojego stylu", fn, profile_id=pid, priority=PRIORITY_INTERACTIVE)
 

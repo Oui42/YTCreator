@@ -115,6 +115,61 @@ async def preview(ctx: JobContext, profile_id: int, script_id: int) -> dict[str,
     return {"path": result["path"], "duration": result["duration"], "text": " ".join(c.text for c in chunks)}
 
 
+TRY_MAX_CHARS = 1500  # about a minute and a half of speech
+TRY_DIR = "proba"
+
+
+def try_dir(profile_id: int) -> Path:
+    return vc.voice_dir(profile_id) / TRY_DIR
+
+
+async def try_text(
+    ctx: JobContext, profile_id: int, text: str, face: dict[str, Any] | None
+) -> dict[str, Any]:
+    """Any typed text read in the creator's voice and, optionally, said by their avatar (the "Voice" tab).
+
+    Nothing goes to scripts or the rough cut: `<voice>/proba/` holds only the last try.
+    """
+    from app.services import avatar as av
+
+    with Session(get_engine()) as s:
+        profile = s.get(ChannelProfile, profile_id)
+        assert profile is not None
+        chunks = stx.chunks(f"## Próba\n\n{text.strip()}", lexicon(profile), pause_s(profile))
+        voice = voice_job(profile)
+    if not chunks:
+        raise ValueError("Wpisz tekst do przeczytania.")
+    folder = try_dir(profile_id)
+    await asyncio.to_thread(shutil.rmtree, folder, True)
+    await asyncio.to_thread(folder.mkdir, parents=True, exist_ok=True)
+    span = 0.35 if face else 0.95
+    result = await read_aloud(ctx, voice, chunks, folder, "proba.wav", 0.02, span)
+    info: dict[str, Any] = {"text": text.strip(), "duration": result["duration"], "video": False}
+    if face:
+        _, used, start_s, end_s = await av.render(
+            ctx,
+            profile_id,
+            result["path"],
+            folder / "proba.mp4",
+            Path(face["source_path"]) if face.get("source_path") else None,
+            face.get("youtube_id"),
+            float(face.get("start_s") or 0),
+            float(face.get("end_s") or 0),
+            0,
+            0.4,
+            0.58,
+        )
+        info |= {"video": True, "youtube_id": face.get("youtube_id"), "start_s": start_s, "end_s": end_s}
+        info["source_name"] = f"youtu.be/{face['youtube_id']}" if face.get("youtube_id") else used.name
+    with Session(get_engine()) as s:
+        profile = s.get(ChannelProfile, profile_id)
+        if profile is not None:
+            profile.voice = {**(profile.voice or {}), "try": info}
+            s.add(profile)
+            s.commit()
+    return info
+
+
 async def generate(ctx: JobContext, vo_id: int) -> dict[str, Any]:
     with Session(get_engine()) as s:
         vo = s.get(Voiceover, vo_id)

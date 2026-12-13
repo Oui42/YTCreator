@@ -332,6 +332,31 @@ def test_consent_reference_voiceover_avatar(
     stranger = {**body, "youtube_id": "BBBBBBBBBBB"}
     assert client.post(f"/api/voiceovers/{vo['id']}/avatar", json=stranger).status_code == 422
 
+    # 5c. the "Voice and avatar" tab: any typed text, voice only and with the face; nothing goes to the cut
+    cuts_before = client.get("/api/roughcuts").json()
+    job = wait_job(client, client.post("/api/voice/try", json={"text": "Cześć! Mam 3 pomysły."}).json()["id"])
+    assert job["status"] == "done", job["error"]
+    tried = client.get("/api/voice").json()["voice"]["try"]
+    assert tried["video"] is False and tried["duration"] > 0
+    assert client.get("/api/voice/try/audio").status_code == 200
+    assert client.get("/api/voice/try/video").status_code == 404
+    spoken = next(j for j in reversed(addon["jobs"]) if j["task"] == "tts")["chunks"][0]["spoken"]
+    assert "trzy" in spoken  # numbers read as words
+    with_face = {
+        "text": "Zobacz to.",
+        "avatar": True,
+        "youtube_id": "AAAAAAAAAAA",
+        "start_s": 0.4,
+        "end_s": 8.6,
+    }
+    job = wait_job(client, client.post("/api/voice/try", json=with_face).json()["id"])
+    assert job["status"] == "done", job["error"]
+    assert client.get("/api/voice").json()["voice"]["try"]["video"] is True
+    assert client.get("/api/voice/try/video").status_code == 200
+    assert client.get("/api/roughcuts").json() == cuts_before
+    assert client.post("/api/voice/try", json={**with_face, "youtube_id": "BBBBBBBBBBB"}).status_code == 422
+    assert client.post("/api/voice/try", json={"text": "x" * 1501}).status_code == 422
+
     # 6. deleting the voice-over removes the cut made from it; withdrawing consent removes the voice
     assert client.delete(f"/api/voiceovers/{vo['id']}").json()["ok"]
     with Session(get_engine()) as s:

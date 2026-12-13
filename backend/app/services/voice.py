@@ -379,6 +379,7 @@ def public(voice: dict[str, Any] | None) -> dict[str, Any]:
         "lexicon": v.get("lexicon"),
         "settings": v.get("settings") or {},
         "ready": ready(v),
+        "try": v.get("try"),  # the last typed-text try ("Voice" tab)
     }
 
 

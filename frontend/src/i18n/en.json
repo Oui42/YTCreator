@@ -13,7 +13,8 @@
     "channel": "My channel",
     "settings": "Settings",
     "mainMenu": "Main menu",
-    "cut": "Editing"
+    "cut": "Editing",
+    "voice": "Voice and avatar"
   },
   "theme": {
     "label": "Theme",
@@ -852,7 +853,17 @@
       "stop": "Stop ({s})",
       "file": "Choose a file",
       "denied": "No microphone access. Allow the microphone or choose a recording file.",
-      "tooShort": "Record at least {s} s."
+      "tooShort": "Record at least {s} s.",
+      "device": "Microphone:",
+      "default": "System default",
+      "test": "Test microphone",
+      "testStop": "Stop testing",
+      "level": "Sound level",
+      "quiet": "Quiet — speak closer or pick another microphone",
+      "good": "Sounds good",
+      "tooLoud": "Too loud — move away from the microphone",
+      "fallback": "The chosen microphone is missing (unplugged?) — recording from the default one.",
+      "remembered": "Remembered microphone"
     },
     "consent": {
       "title": "Your voice — consent",
@@ -937,5 +948,20 @@
       "needStyle": "Analyse your editing style first (My channel → Editing style) — then I can find fragments with your face. You can also choose a file.",
       "used": "Video fragment used: {from}–{to} (the part of the shot without captions or reframing)."
     }
+  },
+  "studio": {
+    "title": "Voice and avatar",
+    "description": "Record the consent and a voice sample, then try it: type any text and hear it in your voice or watch your avatar say it.",
+    "needVoice": "Once you record the consent and a sample, a place to try your voice and avatar on any text appears here.",
+    "tryTitle": "Try it on your own text",
+    "tryHelp": "Nothing goes to scripts or the rough cut — it is just a try. Numbers and abbreviations are turned into words (the pronunciation dictionary is in the voice settings above).",
+    "text": "Text to read",
+    "chars": "{n} / {max} characters",
+    "sample": "Cześć! Dzisiaj pokażę Ci trzy proste sposoby na lepsze kolory w Photoshopie. Zostań do końca, bo ostatni trik oszczędzi Ci mnóstwo czasu.",
+    "withAvatar": "With the avatar too (your face says this text)",
+    "read": "Read it in my voice",
+    "makeVideo": "Make a video clip",
+    "time": "The avatar takes longer: about 1–2 minutes per 10 seconds of speech (the first time the video is also downloaded).",
+    "result": "Last try ({s} s)"
   }
 }
