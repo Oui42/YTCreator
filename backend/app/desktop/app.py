@@ -165,6 +165,9 @@ class DesktopApp:
                 "'Nie udało się uruchomić. Szczegóły w pliku logs/app.log.'"
             )
             return
+        from app.desktop.permissions import allow_microphone
+
+        allow_microphone(self.window, self.url)  # consent recording (stage 7) — the program's page only
         self.window.load_url(self.url)
         for _ in range(20):  # the native window may appear a moment later
             if winutil.set_window_icon_for_process(self.icon_path):
@@ -339,6 +342,10 @@ class JsApi:
         types = {
             "image": ("Obrazy (*.png;*.jpg;*.jpeg;*.webp;*.bmp)", "Wszystkie pliki (*.*)"),
             "video": ("Nagrania (*.mp4;*.mov;*.mkv;*.avi;*.webm;*.m4v;*.mts;*.mxf)", "Wszystkie pliki (*.*)"),
+            "audio": (
+                "Dźwięk i nagrania (*.wav;*.mp3;*.m4a;*.flac;*.ogg;*.opus;*.webm;*.mp4;*.mov;*.mkv)",
+                "Wszystkie pliki (*.*)",
+            ),
         }
         if kind == "folder":
             result = self._app.window.create_file_dialog(webview.FileDialog.FOLDER)

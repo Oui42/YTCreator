@@ -517,7 +517,8 @@
     "exportPdf": "PDF (.pdf)",
     "exportMd": "Markdown (.md)",
     "titleThumb": "Title & thumbnail",
-    "roughCut": "Rough cut"
+    "roughCut": "Rough cut",
+    "voice": "Voice-over (your voice)"
   },
   "materials": {
     "newsEmpty": "No news. Run an analysis on the Dashboard and summaries of articles from your niche will appear here.",
@@ -828,5 +829,113 @@
       "frame": "Frame"
     },
     "applyMoment": "Fetch this moment"
+  },
+  "voice": {
+    "backToScript": "Back to the script",
+    "intro": "The program reads the script in your voice — on your computer. First you record a consent (only the voice of the person who recorded it is cloned), then you listen to a sample and generate the voice-over. The voice-over becomes a rough cut where you add b-roll and which you open in Premiere.",
+    "addon": {
+      "title": "“Voice and avatar” add-on",
+      "help": "The Chatterbox speech model (Resemble AI) and PyTorch, downloaded once. Works best on an NVIDIA card; while reading, the program unloads AI models from the card.",
+      "unsupported": "The add-on currently works on Windows only.",
+      "install": "Download and install (about {gb} GB)",
+      "ready": "Installed ({gb} GB on disk).",
+      "cpu": "Without an NVIDIA card reading will be very slow.",
+      "license": "Model license: MIT (commercial use allowed). Every recording carries an inaudible watermark (Perth) that identifies AI-generated speech.",
+      "privacy": "Downloaded from python.org, PyTorch, GitHub (Resemble AI) and Hugging Face. Your voice and texts never leave the computer.",
+      "remove": "Remove the add-on",
+      "removeConfirm": "Remove the add-on from disk? Recordings and voice-overs stay.",
+      "removeYes": "Yes, remove"
+    },
+    "mic": {
+      "start": "Record with the microphone",
+      "again": "Record again",
+      "stop": "Stop ({s})",
+      "file": "Choose a file",
+      "denied": "No microphone access. Allow the microphone or choose a recording file.",
+      "tooShort": "Record at least {s} s."
+    },
+    "consent": {
+      "title": "Your voice — consent",
+      "help": "Read the random sentence aloud, calmly and naturally, in a quiet place (about 15–20 s). The program checks that the sentence was read and remembers how your voice sounds. This recording is also the sample the model clones.",
+      "start": "Draw a consent sentence",
+      "newPhrase": "Draw another sentence",
+      "check": "Check and save the consent",
+      "done": "Consent recorded and checked ({date})."
+    },
+    "reference": {
+      "title": "Voice sample for cloning",
+      "fromConsent": "from the consent recording",
+      "fromFile": "from a file",
+      "fromVideo": "from your video",
+      "length": "{s} s",
+      "match": "match with the consent {p}%",
+      "change": "Change the sample (better quality: a good microphone, 10–20 s of speech)",
+      "help": "The sample must be your voice — the program compares it with the consent recording and rejects another voice. Clean speech without music works best, the way you sound in your videos.",
+      "use": "Use this sample",
+      "video": "A part of your video",
+      "pickVideo": "Choose a video…",
+      "from": "From second",
+      "useVideo": "Download and use"
+    },
+    "settings": {
+      "title": "Sound and pronunciation",
+      "expression": "Expression: {v}",
+      "expressionHelp": "Higher — more emotional and faster; lower — calmer.",
+      "pace": "Faithfulness to the sample: {v}",
+      "paceHelp": "Lower — slower and clearer (when the sample is fast); default 0.5.",
+      "lexicon": "Pronunciation (one line: word = how to read it)",
+      "lexiconHelp": "E.g. “GPU = gee pee you”. Numbers and abbreviations are expanded automatically.",
+      "save": "Save",
+      "saved": "Saved."
+    },
+    "forget": {
+      "button": "Withdraw consent and delete my voice",
+      "confirm": "Delete the consent recording, the sample and the voice data? Finished voice-overs stay.",
+      "yes": "Yes, delete"
+    },
+    "read": {
+      "title": "Voice-over",
+      "outline": "This is a detailed outline, not full text — the voice-over reads the bullet points as they are. A script in “full text” mode sounds better.",
+      "estimate": "About {min} of reading, {n} pieces, pauses about {pause} s (from your videos).",
+      "showText": "Show what the voice-over will read",
+      "preview": "Listen (first sentences)",
+      "all": "Read the whole script",
+      "disclosure": "Label a video with a realistic AI-generated voice or face in YouTube Studio (“Altered or synthetic content”)."
+    },
+    "row": {
+      "title": "Voice-over from {date}",
+      "failed": "Failed.",
+      "srt": "Subtitles (SRT)",
+      "timeline": "Open the rough cut (b-roll, XML)",
+      "remove": "Delete this voice-over?",
+      "removeWithCut": "Delete this voice-over and the rough cut made from it?"
+    },
+    "avatar": {
+      "title": "Avatar (your face says the voice-over)",
+      "ready": "Avatar ready",
+      "beta": "experiment",
+      "help": "The program takes your face from a fragment where you talk to the camera and matches the lips to the voice-over. Start with the 10 s preview — the whole thing takes long.",
+      "choose": "Choose a recording",
+      "path": "Recording with your face",
+      "pathPlaceholder": "e.g. D:\\Recordings\\talking-head.mp4",
+      "preview": "Preview (10 s)",
+      "all": "Make the avatar for the whole voice-over",
+      "onTimeline": "The avatar is on track V1 of the rough cut.",
+      "label": "Use recordings of your own face only. Label a realistic avatar in YouTube Studio as synthetic content.",
+      "install": "Download the avatar model (about {gb} GB)",
+      "license": "MuseTalk 1.5 (Tencent Music, MIT license), Stability AI VAE (MIT), Whisper tiny (Apache-2.0), face-alignment face detection (BSD).",
+      "from": "From",
+      "to": "To",
+      "rangeHelp": "The fragment where you talk to the camera (up to 20 s, min:s; empty — from the start).",
+      "source": "Where to take your face from",
+      "fromChannel": "From a channel video",
+      "fromFile": "From a file",
+      "footageHelp": "Shots from your videos where you talk to the camera (from the editing style analysis). The best one is already selected. After the download (once, in 1080p) the program finds the part of the shot without captions, graphics or reframing — if there is none, it takes the cleanest part of another shot of that video.",
+      "fragment": "{from}–{to} ({s} s)",
+      "best": "recommended",
+      "noFootage": "The analysed videos have no longer shots of you talking to the camera. Choose a recording file.",
+      "needStyle": "Analyse your editing style first (My channel → Editing style) — then I can find fragments with your face. You can also choose a file.",
+      "used": "Video fragment used: {from}–{to} (the part of the shot without captions or reframing)."
+    }
   }
 }

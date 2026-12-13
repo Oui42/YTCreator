@@ -41,6 +41,11 @@ klucza program wraca do ścieżki bez klucza.
   kasowany od razu. Domyślnie wyłączony; model (75–1500 MB) pobierany z Hugging Face na żądanie.
 - yt-dlp aktualizuje się często (YouTube zmienia stronę) — program raz dziennie sprawdza PyPI i pobiera nowszą
   wersję (sprawdzenie SHA-256), która działa po ponownym uruchomieniu; można to wyłączyć w Ustawienia → Aplikacja.
+- Dodatek „Głos i avatar” (etap 7, na żądanie): Python z python.org, PyTorch z download.pytorch.org (cu128),
+  pakiety z PyPI, Chatterbox jako archiwum przypiętego commita z GitHuba (resemble-ai/chatterbox), modele z
+  Hugging Face (ResembleAI/chatterbox, TMElyralab/MuseTalk, stabilityai/sd-vae-ft-mse, openai/whisper-tiny) i
+  wagi wykrywania twarzy `face_alignment` (adrianbulat.com). Próbka głosu z własnego filmu twórcy: sam dźwięk
+  przez yt-dlp (jak przy ASR), z niego 20 s od wskazanej sekundy. Nic z głosu ani tekstów nie jest wysyłane.
 - Styl montażu (etap 5, na kliknięcie): z kilku **własnych** filmów twórcy pobierany jest mały strumień obrazu
   (240p, bez dźwięku) i osobno dźwięku; YouTube podaje je osobno i bywa, że odmawia jednego formatu (HTTP 403),
   więc program próbuje kolejnych (najpierw HLS). Pliki są w katalogu tymczasowym i kasowane po analizie.

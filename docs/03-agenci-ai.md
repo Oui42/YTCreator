@@ -244,6 +244,27 @@ po słowie; „Zastąp” to zwykła zmiana w edytorze (autozapis, Ctrl+Z). Por�
   dodatek jest zainstalowany), kadry i wycinki filmów (`services/video_sources.py`), lista nagrań do zrobienia;
   potem XML z przebitkami na V2 (pasek z linkiem nad wycinkiem na V3).
 
+### 13. Lektor i avatar (etap 7, bez LLM; modele dodatku „Głos i avatar”)
+- **Tekst do czytania** (`services/speech_text.py`): tylko to, co mówi prowadzący — od pierwszej sekcji „##”,
+  bez propozycji tytułu, miniatur, opisu, powiązanych filmów, źródeł, „[EKRAN]”, przypisów `[n]` i linii
+  przypisów, etykiet konspektu („**Pożegnanie:**”); z wariantów haczyka pierwszy, i tylko gdy wstęp nie zaczyna się
+  od tego samego zdania. Forma mówiona: słownik wymowy kanału (domyślny: AI, 3D, GPU…), skróty („np.” → „na
+  przykład”), liczby słownie (`num2words`, „3,5” → „trzy przecinek pięć”). Fragmenty z całych zdań do ~220 znaków;
+  pauza po fragmencie = mediana pauz z filmów kanału (0,15–1,2 s), po akapicie dłuższa, po sekcji 0,9 s.
+- **Mowa** (`workers/voice_worker.py`): Chatterbox Multilingual v3 (MIT, Resemble AI, znak wodny Perth),
+  `language_id` z języka kanału, klon z próbki wzorcowej (`prepare_conditionals`), ekspresja i „wierność próbce”
+  (cfg) z ustawień głosu. Każdy fragment sprawdzany długością (0,45–2,3× oczekiwanej przy 14 znakach/s) — inaczej
+  ponowienie z innym ziarnem (do 3 prób); cisza na brzegach przycinana; złożenie z pauzami, −16 LUFS, WAV 48 kHz.
+  Czasy fragmentów → napisy SRT (linie ≤ 42 znaki, 2 linie na napis) i słowa z czasami (rozłożone wg długości).
+- **Zgoda** (`services/voice.py`): rozpoznawanie mowy faster-whisper „base” (CPU), porównanie słów z wylosowanym
+  zdaniem (≥ 0,6) i obecność 4 słów kodu; enkoder mówcy Chatterboxa (`ve.pt`, 256 liczb, kosinus) — próg 0,82
+  dla próbek spoza nagrania zgody.
+- **Avatar** (`workers/avatar_worker.py`, eksperyment): MuseTalk 1.5 (UNet w przestrzeni latentnej SD-VAE,
+  warunkowany cechami Whisper tiny; kod i wagi MIT). Klatki nagrania twórcy (fragment do 20 s, w przód i w tył),
+  68 punktów twarzy (`face_alignment`, wygładzone w czasie), kadr jak w MuseTalk (od nosa w górę o odległość nosa
+  od brody), dolna połowa kadru maskowana i dorysowywana pod dźwięk, wklejenie przez miękką maskę z linii żuchwy
+  do czubka nosa. fp16 na GPU, partie po 8 klatek, wynik H.264 (libx264, zapasowo NVENC/MF/MPEG-4) + AAC (PyAV).
+
 ## Szablon scenariusza (wyjście ScriptWriter)
 
 ```markdown

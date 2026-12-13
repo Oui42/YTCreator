@@ -13,6 +13,7 @@ import WizardPage from "./pages/WizardPage";
 const ScriptEditorPage = lazy(() => import("./pages/ScriptEditorPage"));
 const TitleThumbPage = lazy(() => import("./pages/TitleThumbPage"));
 const RoughCutPage = lazy(() => import("./pages/RoughCutPage"));
+const VoicePage = lazy(() => import("./pages/VoicePage"));
 
 export default function App() {
   return (
@@ -34,6 +35,14 @@ export default function App() {
           element={
             <Suspense fallback={null}>
               <TitleThumbPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="scenariusze/:id/lektor"
+          element={
+            <Suspense fallback={null}>
+              <VoicePage />
             </Suspense>
           }
         />

@@ -20,7 +20,7 @@ if not os.environ.get("YTC_BUILTIN_YTDLP"):  # tests use the installed yt-dlp
     updater.activate()  # a newer downloaded yt-dlp must be first on sys.path before anything imports it
 
 from app import __version__  # noqa: E402
-from app.api import app_settings, content, media, system  # noqa: E402
+from app.api import app_settings, content, media, system, voice  # noqa: E402
 from app.core.config import get_settings  # noqa: E402
 from app.core.hardware import detect_hardware  # noqa: E402
 from app.core.jobs import jobs  # noqa: E402
@@ -75,6 +75,7 @@ def create_app() -> FastAPI:
     app.include_router(app_settings.router)
     app.include_router(content.router)
     app.include_router(media.router)
+    app.include_router(voice.router)
     _mount_frontend(app, settings.frontend_dist)
     return app
 

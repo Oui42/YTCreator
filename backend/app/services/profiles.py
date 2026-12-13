@@ -27,6 +27,7 @@ from app.db.models import (
     Trend,
     TrendItem,
     VideoMeta,
+    Voiceover,
 )
 from app.services.settings_store import get_value, set_value
 
@@ -78,7 +79,9 @@ def delete_profile(session: Session, profile_id: int) -> None:
         Path(p) for p in session.exec(select(RoughCut.xml_path).where(RoughCut.profile_id == profile_id)) if p
     ]
     cut_ids = [c for c in session.exec(select(RoughCut.id).where(RoughCut.profile_id == profile_id)) if c]
+    vo_ids = [v for v in session.exec(select(Voiceover.id).where(Voiceover.profile_id == profile_id)) if v]
     stmts = [
+        delete(Voiceover).where(col(Voiceover.profile_id) == profile_id),
         delete(Thumbnail).where(col(Thumbnail.profile_id) == profile_id),
         delete(RoughCut).where(col(RoughCut.profile_id) == profile_id),
         delete(TrendItem).where(col(TrendItem.trend_id).in_(trend_ids)),
@@ -106,6 +109,9 @@ def delete_profile(session: Session, profile_id: int) -> None:
         f.unlink(missing_ok=True)
     for cid in cut_ids:  # b-roll files of the cuts (stage 6)
         shutil.rmtree(get_settings().resolved_data_dir / "broll" / str(cid), ignore_errors=True)
+    for vid in vo_ids:  # stage 7: voice-overs and the creator's voice
+        shutil.rmtree(get_settings().resolved_data_dir / "voiceovers" / str(vid), ignore_errors=True)
+    shutil.rmtree(get_settings().resolved_data_dir / "voice" / str(profile_id), ignore_errors=True)
     if get_value(session, KEY_ACTIVE) == profile_id:
         nxt = session.exec(select(ChannelProfile.id).order_by(col(ChannelProfile.id))).first()
         set_value(session, KEY_ACTIVE, nxt)

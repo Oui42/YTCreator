@@ -40,7 +40,11 @@ RETAKE_SIMILARITY = 0.6
 PACE_GAP_FACTOR = 2.5  # suggest a change of shot after this many typical shot lengths without any cue
 MIN_PACE_GAP_S = 8.0
 
-_SKIP_SECTIONS = re.compile(r"#+\s*(propozycje tytułu|pomysły na miniaturę|źródła|do weryfikacji)", re.I)
+_SKIP_SECTIONS = re.compile(
+    r"#+\s*(propozycje tytułu|pomysły na miniaturę|źródła|do weryfikacji|opis pod filmem"
+    r"|twoje powiązane filmy)",
+    re.I,
+)  # not spoken (written by the script agent around the script)
 _CUE = re.compile(r"^>\s*\[([^\]]+)\]\s*(.*)$")
 _CITATION = re.compile(r"\[\d+(?:\s*,\s*\d+)*\]")
 _WORD = re.compile(r"[\w']+", re.UNICODE)

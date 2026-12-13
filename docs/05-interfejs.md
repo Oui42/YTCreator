@@ -120,6 +120,26 @@ potem materiały źródłowe. Status sprzętu/modelu w rogu (zielony/żółty/cz
   („Wybierz folder” w programie okienkowym, „Dodaj moje pliki”: pliki `przebitka-NN…` po numerze, pozostałe
   nagrania po kolei). Pobrany ponownie XML zawiera przebitki na V2.
 
+### Lektor (etap 7) — `/scenariusze/:id/lektor`
+- Otwierany przyciskiem „Lektor (Twój głos)” w edytorze scenariusza. Bez dodatku: karta „Dodatek „Głos i avatar””
+  (rozmiar, licencja MIT i znak wodny, „Pobierz i zainstaluj”, postęp).
+- **Twój głos — zgoda:** „Wylosuj zdanie zgody” → duże zdanie do przeczytania; „Nagraj mikrofonem” (licznik,
+  „Zatrzymaj”, odsłuch przed wysłaniem, min. 8 s) albo „Wybierz plik”; „Sprawdź i zapisz zgodę” (postęp; przy
+  błędzie — co program usłyszał). Po zgodzie: próbka do klonowania (odtwarzacz, źródło, zgodność %), „Zmień
+  próbkę” (mikrofon/plik albo fragment własnego filmu: lista filmów kanału + „Od sekundy”), „Brzmienie i
+  wymowa” (suwaki ekspresji i wierności próbce, słownik wymowy „słowo = jak przeczytać”), „Wycofaj zgodę i usuń
+  mój głos” z potwierdzeniem.
+- **Lektor:** ostrzeżenie przy konspekcie, szacowany czas i liczba fragmentów, „Pokaż, co przeczyta lektor”
+  (tekst po rozwinięciu skrótów), „Odsłuch (pierwsze zdania)”, „Przeczytaj cały scenariusz” (postęp z
+  pozostałym czasem, anulowanie w zadaniach). Lista lektorów: odtwarzacz, „WAV”, „Napisy (SRT)”, „Otwórz montaż
+  (przebitki, XML)” (`/montaz#ciecie-N`), usuń (razem z montażem). Pod spodem przypomnienie o oznaczeniu w
+  YouTube Studio.
+- **Avatar (eksperyment)** w karcie lektora: pobranie modelu (ok. 4 GB), źródło twarzy „Z filmu na kanale” (lista
+  ujęć, w których twórca mówi do kamery, z miniaturą i zakresem; najlepsze zaznaczone) albo „Z pliku”, pola „Od”/„Do”,
+  „Podgląd (10 s)” i „Zrób avatar do całego lektora”, odtwarzacz wyniku, „Użyty fragment filmu: …” (część ujęcia bez napisów),
+  informacja „Avatar jest na ścieżce V1”.
+- Ustawienia → AI i sprzęt: ta sama karta dodatku z „Usuń dodatek”.
+
 ### Wiele kanałów (etap 2)
 - Przełącznik kanału na górze menu (avatar + nazwa); lista kanałów, „Dodaj kanał”, „Zarządzaj kanałami”.
 - Przełączenie przeładowuje wszystkie dane i wraca na Pulpit. Ustawienia → Kanał: lista, przełącz, usuń

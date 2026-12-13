@@ -1041,3 +1041,128 @@ export async function roughCutFile(
   if (!res.ok) throw new ApiError(t("cut.downloadError"), res.status);
   return res.blob();
 }
+
+// ---------------- stage 7: voice and voice-over ----------------
+
+export interface VoiceAddon {
+  supported: boolean;
+  base: boolean;
+  installed: boolean;
+  cuda: boolean | null;
+  download_gb: number;
+  size_gb: number;
+  installing: boolean;
+}
+
+export interface VoiceSettings {
+  exaggeration: number;
+  cfg_weight: number;
+  temperature: number;
+}
+
+export interface VoiceProfile {
+  pending: { text: string } | null;
+  consent: { verified_at: number; heard: string; text_score: number } | null;
+  reference: { source: string; similarity: number; seconds: number } | null;
+  lexicon: Record<string, string> | null;
+  settings: Partial<VoiceSettings>;
+  ready: boolean;
+}
+
+/** A talking-head fragment of the creator's own video (from the editing-style analysis). */
+export interface AvatarFootage {
+  youtube_id: string;
+  title: string;
+  start_s: number;
+  end_s: number;
+  seconds: number;
+}
+
+export interface VoiceStatus {
+  addon: VoiceAddon;
+  avatar: { installed: boolean; download_gb: number; installing: boolean };
+  voice: VoiceProfile;
+  busy: boolean;
+  preview: boolean;
+}
+
+export interface SpeechChunk {
+  n: number;
+  text: string;
+  spoken: string;
+  section: string;
+  pause_after: number;
+}
+
+export interface SpeechPlan {
+  chunks: SpeechChunk[];
+  chars: number;
+  estimated_s: number;
+  outline: boolean;
+  pause_s: number;
+}
+
+export interface Voiceover {
+  id: number;
+  script_id: number;
+  status: "processing" | "done" | "failed";
+  settings: Record<string, number>;
+  result: { duration?: number; chars?: number; timings?: { n: number; start: number; end: number }[] };
+  avatar: {
+    status?: "processing" | "preview" | "done" | "failed";
+    error?: string;
+    source_name?: string;
+    duration?: number;
+    start_s?: number;
+    end_s?: number;
+    youtube_id?: string | null;
+  };
+  rough_cut_id: number | null;
+  error: string;
+  created_at: string;
+}
+
+export interface RecordingBody {
+  path?: string;
+  filename?: string;
+  content_b64?: string;
+  start_s?: number;
+}
+
+export const voiceApi = {
+  status: () => request<VoiceStatus>("/api/voice"),
+  install: () => request<Job>("/api/voice/install", { method: "POST" }),
+  removeAddon: () => request<{ ok: boolean }>("/api/voice/addon", { method: "DELETE" }),
+  phrase: () => request<{ text: string }>("/api/voice/consent/phrase", { method: "POST" }),
+  consent: (body: RecordingBody) => request<Job>("/api/voice/consent", { method: "POST", ...json(body) }),
+  reference: (body: RecordingBody) => request<Job>("/api/voice/reference", { method: "POST", ...json(body) }),
+  referenceFromVideo: (ownVideoId: number, startS: number) =>
+    request<Job>("/api/voice/reference/own-video", {
+      method: "POST",
+      ...json({ own_video_id: ownVideoId, start_s: startS }),
+    }),
+  saveSettings: (body: VoiceSettings & { lexicon?: Record<string, string> }) =>
+    request<VoiceProfile>("/api/voice/settings", { method: "PUT", ...json(body) }),
+  defaultLexicon: () => request<Record<string, string>>("/api/voice/lexicon/default"),
+  forget: () => request<{ ok: boolean }>("/api/voice", { method: "DELETE" }),
+  speech: (scriptId: number) => request<SpeechPlan>(`/api/scripts/${scriptId}/speech`),
+  preview: (scriptId: number) => request<Job>(`/api/scripts/${scriptId}/voice-preview`, { method: "POST" }),
+  voiceovers: (scriptId: number) => request<Voiceover[]>(`/api/scripts/${scriptId}/voiceovers`),
+  create: (scriptId: number) => request<Job>(`/api/scripts/${scriptId}/voiceovers`, { method: "POST" }),
+  remove: (id: number) => request<{ ok: boolean }>(`/api/voiceovers/${id}`, { method: "DELETE" }),
+  installAvatar: () => request<Job>("/api/voice/avatar/install", { method: "POST" }),
+  avatarFootage: () => request<{ analyzed: boolean; items: AvatarFootage[] }>("/api/voice/avatar/footage"),
+  avatar: (
+    id: number,
+    body: { source_path?: string; youtube_id?: string; preview: boolean; start_s: number; end_s: number },
+  ) =>
+    request<Job>(`/api/voiceovers/${id}/avatar`, { method: "POST", ...json(body) }),
+};
+
+export const voiceUrls = {
+  reference: (v: string | number) => `/api/voice/reference/audio?v=${v}`,
+  preview: (v: string | number) => `/api/voice/preview/audio?v=${v}`,
+  audio: (id: number) => `/api/voiceovers/${id}/audio`,
+  srt: (id: number) => `/api/voiceovers/${id}/srt`,
+  avatarPreview: (id: number, v: string | number) => `/api/voiceovers/${id}/avatar/preview?v=${v}`,
+};

@@ -34,7 +34,7 @@ export async function saveText(text: string, filename: string, type = "text/mark
 }
 
 /** Desktop only: native "Open" dialog returning a local path (null when cancelled or in the browser). */
-export async function pickPath(kind: "image" | "video" | "folder"): Promise<string | null> {
+export async function pickPath(kind: "image" | "video" | "audio" | "folder"): Promise<string | null> {
   const api = window.pywebview?.api;
   if (!api?.open_file) return null;
   return (await api.open_file(kind)) ?? null;

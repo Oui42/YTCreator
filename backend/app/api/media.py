@@ -20,7 +20,7 @@ from sqlmodel import col, select
 from app.agents import broll, rough_cut, thumbnails
 from app.api.content import SessionDep, _own_script
 from app.core.jobs import PRIORITY_INTERACTIVE, jobs
-from app.db.models import Job, RoughCut, Script, Thumbnail
+from app.db.models import Job, RoughCut, Script, Thumbnail, Voiceover
 from app.services import thumbs
 from app.services.profiles import require_profile
 
@@ -449,6 +449,10 @@ def delete_rough_cut(cut_id: int, session: SessionDep) -> dict[str, bool]:
         Path(cut.xml_path).unlink(missing_ok=True)
     assert cut.id is not None
     shutil.rmtree(broll.broll_dir(cut.id), ignore_errors=True)
+    for vo in session.exec(select(Voiceover).where(Voiceover.rough_cut_id == cut.id)):
+        vo.rough_cut_id = None  # stage 7: the voice-over stays, it can make a new timeline
+        session.add(vo)
+    session.flush()
     session.delete(cut)
     session.commit()
     return {"ok": True}

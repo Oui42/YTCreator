@@ -891,6 +891,7 @@ async def plan_broll(ctx: JobContext, cut_id: int) -> dict[str, Any]:
         niche = profile.niche or profile.name
         palette = _palette(s, profile)
         result = dict(cut.result or {})
+        no_picture = not int((cut.media or {}).get("width") or 0)  # a voice-over without an avatar (stage 7)
         cut.broll = {**(cut.broll or {}), "status": "processing"}  # the old plan stays visible meanwhile
         s.add(cut)
         s.commit()
@@ -905,6 +906,8 @@ async def plan_broll(ctx: JobContext, cut_id: int) -> dict[str, Any]:
         tokens, sentences = script_sentences(md, skip_variants=not words)
         time_sentences(tokens, sentences, words, total)
         r = rhythm(visual, bool(capturable), bool(imagegen.status().get("ready")), style_videos, bool(videos))
+        if no_picture:  # nothing on V1: the b-roll covers the whole video
+            r.head_s = r.hook_head_s = 0.0
         slots = place_slots(sentences, total, r)
         if not slots:
             raise ValueError(

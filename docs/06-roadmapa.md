@@ -172,33 +172,41 @@ Ustalone przy starcie (2026-12-13):
   `27b` — ten sam co do pisania, więc zwykle nic nie trzeba pobierać); bez niego reguły na statystykach obrazu.
 - 6h (Blender) odłożone — twórca na razie nie nagrywa o Blenderze; może później inne programy (nieustalone).
 
-### Etap 7 — Film z AI: lektor, avatar, złożenie (plan, rozpoznanie 2026-12-13)
+### Etap 7 — Film z AI: lektor, avatar, złożenie (w toku, 2026-12-13; 7a–7d zrobione, 7c jako eksperyment)
 Pomysł użytkownika z 2026-12-13: film na podstawie scenariusza, z głosem opartym na dotychczasowych filmach
-i wirtualnym avatarem prowadzącego, całkowicie lokalnie. **Nic jeszcze nie zaimplementowano** — to plan do akceptacji.
+i wirtualnym avatarem prowadzącego, całkowicie lokalnie.
 
 Zasady etapu:
-- Wszystko to opcjonalne dodatki pobierane na żądanie (jak generator obrazów): osobny Python w
-  `<dane>/runtime/<dodatek>`, osobny proces, wcześniej zwolnienie modeli Ollamy z karty, postęp i anulowanie.
+- Opcjonalny dodatek „Głos i avatar” pobierany na żądanie: wspólny Python z PyTorch w `<dane>/runtime/ai`
+  (`services/ai_runtime.py`), workery w osobnych procesach (`app/workers/`), wcześniej zwolnienie modeli Ollamy z
+  karty, postęp i anulowanie. Część głosowa ok. 6–7 GB (z PyTorch), model avatara osobno ok. 4 GB.
 - Klonujemy **wyłącznie głos i twarz twórcy, który używa programu** — patrz „Zgoda” niżej.
-- Wynik oddajemy jako oś czasu do Premiere (XML jak przy wstępnym montażu) + pliki audio/wideo, a nie tylko
-  gotowy MP4 — film dalej należy do twórcy i da się go poprawić.
+- Wynik oddajemy jako oś czasu do Premiere (XML jak przy wstępnym montażu) + pliki WAV/SRT/MP4, a nie tylko
+  gotowy film — film dalej należy do twórcy i da się go poprawić.
 
-Kroki (każdy działa samodzielnie; można się zatrzymać na dowolnym):
-- [ ] **7a. Zgoda i próbka głosu.** Twórca nagrywa mikrofonem krótką próbkę z czytanym na głos zdaniem
-      potwierdzającym zgodę (tekst losowy, wyświetlany przez program); program sprawdza rozpoznawaniem mowy, że
-      zdanie zostało przeczytane. Próbka wzorcowa: z tego nagrania albo z własnych filmów kanału, ale tylko po
-      porównaniu barwy głosu z nagraniem zgody (embedding mówcy). Bez zgody funkcje 7b–7d są niedostępne.
-- [ ] **7b. Lektor (klon głosu).** Scenariusz → tekst do czytania (bez „[EKRAN]”, źródeł, numerów przypisów;
-      liczby, skróty i nazwy programów rozpisane po polsku; słownik wymowy edytowalny przez twórcę) → mowa sekcja
-      po sekcji, pauzy wg stylu montażu → plik WAV + napisy SRT. Test jakości polszczyzny na stałym zestawie zdań
-      (jak test modeli tekstowych) przed wyborem modelu domyślnego.
-- [ ] **7c. Avatar z prawdziwego nagrania (synchronizacja ust).** Twórca wskazuje kilka minut swojego
-      spokojnego materiału „gadającej głowy” (z kanału albo nagrany raz); model podmienia tylko okolice ust pod
-      nowy dźwięk, reszta (twarz, światło, tło) jest prawdziwa. Przetwarzanie fragmentami z postępem; podgląd 10 s
-      przed całością.
-- [ ] **7d. Złożenie.** Oś czasu Premiere: V1 avatar (albo samo nagranie ekranu), A1 lektor, V2 przebitki z Etapu 6
-      (plan przebitek wg stylu kanału). Przypomnienie o
-      oznaczeniu treści w YouTube Studio, gdy film zawiera realistyczny avatar.
+Kroki:
+- [x] **7a. Zgoda i próbka głosu** (`services/voice.py`). Program losuje zdanie zgody z czterema słowami kodu;
+      twórca czyta je do mikrofonu (MediaRecorder w oknie) albo wskazuje plik. faster-whisper „base” sprawdza
+      tekst (podobieństwo ≥ 0,6 i wszystkie słowa kodu), enkoder mówcy Chatterboxa zapamiętuje barwę głosu
+      (embedding w `channel_profile.voice`, nigdy nie trafia do interfejsu). Nagranie zgody staje się próbką;
+      inną próbkę (plik, fragment własnego filmu z kanału) program przyjmuje tylko przy podobieństwie ≥ 0,82 do
+      zgody. „Wycofaj zgodę i usuń mój głos” kasuje nagrania. Bez zgody 7b–7d są niedostępne.
+- [x] **7b. Lektor** (`services/speech_text.py`, `agents/voiceover.py`, `workers/voice_worker.py`). Scenariusz →
+      tekst do czytania (bez tytułów, „[EKRAN]”, przypisów, etykiet konspektu, opisu i źródeł; haczyk tylko gdy
+      wstęp nie zaczyna się od niego; liczby i skróty słownie — `num2words`; słownik wymowy edytowalny) →
+      fragmenty do ~220 znaków → Chatterbox Multilingual v3 (klon z próbki, kontrola długości z ponowieniem) →
+      pauzy z mediany pauz kanału, dłuższe między sekcjami → WAV 48 kHz −16 LUFS + napisy SRT. Odsłuch pierwszych
+      zdań przed całością. Ostrzeżenie, gdy scenariusz jest konspektem.
+- [x] **7c. Avatar (eksperyment)** (`services/avatar.py`, `workers/avatar_worker.py`). Twórca wskazuje swoje
+      nagranie „gadającej głowy” i fragment (do 20 s, odtwarzany w przód i w tył); MuseTalk 1.5 podmienia tylko
+      okolice ust pod lektora. Podgląd 10 s przed całością; ok. 0,06 s na klatkę na RTX 5070 (1080p30).
+      Twarz można też wziąć z filmu na kanale: program podpowiada ujęcia z analizy stylu i sam wybiera w nich
+      część bez napisów i zmian kadru (test na filmie „TYPOGRAFIA W PIGUŁCE”: napisy w ujęciach pominięte).
+- [x] **7d. Złożenie.** Lektor (albo avatar) staje się „nagraniem” wstępnego montażu: słowa z czasami lektora,
+      znaczniki sekcji, XML z lektorem na A1 (avatar na V1). Przebitki z Etapu 6 działają bez zmian — bez
+      avatara pokrywają cały film. Przypomnienie o oznaczeniu treści w YouTube Studio.
+- [ ] Do zrobienia: zgoda nagrana przez prawdziwego twórcę i odsłuch „czy to brzmi jak ja”; kalibracja progu
+      0,82 na nagraniach z mikrofonu; import XML z avatarem w Premiere; dłuższy test avatara (cały film).
 - [ ] (później, ryzykowne) **7e. Avatar generowany od zera** (ruch głowy i ciała z jednego zdjęcia) — dopiero gdy
       będzie model działający sensownie na 12 GB.
 
@@ -216,8 +224,9 @@ Kandydaci na modele (stan rozpoznania 2026-12-13 — przed implementacją sprawd
 | Usta | Wav2Lip, SadTalker | — | Wav2Lip niekomercyjny | przestarzałe |
 | Avatar od zera | InfiniteTalk (MeiGen, na Wan) | niezależny | Apache 2.0 (wg kopii na HF) | oficjalnie tryby niskiej pamięci; brak potwierdzenia dla 12 GB, bardzo wolny |
 
-Otwarte przed startem: odsłuch polskiej próbki Chatterboxa na głosie twórcy (decyzja „czy to brzmi jak ja”);
-czy twórca ma kilka minut statycznego materiału do ust; jak długo ma trwać przetwarzanie 8-minutowego filmu.
+Pomiary 2026-12-13 (RTX 5070 12 GB): Chatterbox v3 — 5,8 s mowy w 3,3 s, 3,4 GB VRAM, wczytanie 6,5 s;
+podobieństwo głosu (enkoder Chatterboxa): dwa filmy twórcy 0,98, inny twórca 0,60–0,65, mowa domyślnym głosem
+modelu 0,71; MuseTalk 1.5 — 0,06 s/klatkę 1080p30 (10 s podglądu ≈ 1,5 min z wczytaniem i wykrywaniem twarzy).
 
 ## Dziennik decyzji
 
@@ -291,6 +300,15 @@ czy twórca ma kilka minut statycznego materiału do ust; jak długo ma trwać p
 | 2026-12-13 | Etap 7 (plan): klonowanie głosu/twarzy tylko po nagraniu zgody i porównaniu głosu z próbką | Program przyjmuje link do dowolnego kanału — bez tego dałoby się klonować cudze głosy (deepfake) |
 | 2026-12-13 | Etap 7 (plan): tylko modele z licencją pozwalającą na użytek komercyjny (XTTS-v2 odpada) | Twórcy zarabiają na kanałach; licencja niekomercyjna obejmuje też wygenerowany dźwięk |
 | 2026-12-13 | Pakowanie: PyInstaller w trybie folderu (nie jednego pliku) + Inno Setup instalujący per użytkownik (bez uprawnień administratora); yt-dlp dołączony jako pliki źródłowe | Szybszy start niż onefile; aktualizacja yt-dlp musi móc podmienić moduł; dane użytkownika poza folderem programu |
+| 2026-12-13 | Etap 7: jeden wspólny Python z PyTorch dla głosu i avatara (`runtime/ai`), składniki „voice” i „avatar” | Dwie kopie PyTorch to ~6 GB więcej; wersje zależności dało się pogodzić |
+| 2026-12-13 | Etap 7: PyTorch 2.9 cu128 zamiast wersji przypiętych przez modele | Starsze wersje (2.0/2.6) nie obsługują kart RTX 50xx (Blackwell) |
+| 2026-12-13 | Etap 7: Chatterbox instalowany z przypiętego commita na GitHubie (`--no-deps`), model v3 | Wersja z PyPI przypina torch 2.6 i ma tylko model v2; repozytorium jest już nierozwijane, więc commit się nie zmieni |
+| 2026-12-13 | Etap 7: `truststore` + `sitecustomize.py` w Pythonie dodatku (poza pipem) | Pobieranie modeli z Hugging Face za proxy z inspekcją HTTPS; pip ma własny truststore i podwójne wstrzyknięcie zapętla `ssl` |
+| 2026-12-13 | Etap 7: zgoda = losowe zdanie z kodem sprawdzane rozpoznawaniem mowy; próbka z innego źródła tylko przy podobieństwie głosu ≥ 0,82 | Próg z pomiarów: ten sam twórca 0,98, inni 0,60–0,72; zabezpiecza przed klonowaniem cudzego głosu z linku do kanału |
+| 2026-12-13 | Etap 7: avatar — własna implementacja wnioskowania MuseTalk 1.5 bez mmcv/mmpose/ffmpeg (face-alignment, maska z linii żuchwy, PyAV) | Pakiety mmlab nie mają kół dla Windows/Python 3.12; parser twarzy BiSeNet jest tylko na Google Drive; wywołania ffmpeg w MuseTalk psują się na ścieżkach ze spacjami |
+| 2026-12-13 | Etap 7: lektor i avatar wchodzą do wstępnego montażu jako „nagranie” (słowa z czasami lektora) | Przebitki i XML z Etapu 6 działają bez zmian; bez avatara przebitki pokrywają cały film |
+| 2026-12-13 | Etap 7: avatar z filmu na kanale — ujęcia z analizy stylu, a po pobraniu automatyczny wybór części bez napisów i zmian kadru (porównanie boków kadru z najczęstszym wyglądem tła) | Twórca nie musi nagrywać się osobno; napisy i grafiki z filmu byłyby skopiowane do avatara (zapętlany fragment), a analiza stylu ich nie widzi |
+| 2026-12-13 | Etap 7: okno programu zezwala na mikrofon tylko własnej stronie (WebView2 `PermissionRequested`) | Nagranie zgody bez zewnętrznego rejestratora; pywebview zostawia prośby o uprawnienia bez obsługi |
 
 ## Odpowiedzi użytkownika (2026-12-13)
 

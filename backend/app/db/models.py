@@ -51,6 +51,7 @@ class ChannelProfile(SQLModel, table=True):
     style_guide: dict[str, Any] = JsonCol(dict)  # ChannelAnalyst result, editable by the creator
     style_analyzed_at: datetime | None = None
     editing_style: dict[str, Any] = JsonCol(dict)  # EditingStyle: pace of the creator's own videos
+    voice: dict[str, Any] = JsonCol(dict)  # stage 7: consent, reference sample, pronunciation, voice settings
     status: str = "draft"  # draft | active
     profile_origin: str = "manual"  # auto | manual
     last_discovery_at: datetime | None = None
@@ -242,6 +243,23 @@ class RoughCut(SQLModel, table=True):
     result: dict[str, Any] = JsonCol(dict)  # keep segments, removed, markers, shots, words, stats
     broll: dict[str, Any] = JsonCol(dict)  # b-roll plan (stage 6): status, items, recordings folder
     xml_path: str = ""
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class Voiceover(SQLModel, table=True):
+    """Stage 7: a script read in the creator's (cloned) voice; optionally an avatar video; then a timeline."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    profile_id: int = Field(foreign_key="channel_profile.id", index=True)
+    script_id: int = Field(foreign_key="script.id", index=True)
+    status: str = "processing"  # processing | done | failed
+    settings: dict[str, Any] = JsonCol(dict)  # exaggeration, cfg_weight, pause_s, script version
+    chunks: list[dict[str, Any]] = JsonCol(list)  # [{n, text, spoken, section, pause_after}]
+    result: dict[str, Any] = JsonCol(dict)  # duration, timings [{n, start, end}], words, srt path
+    audio_path: str = ""
+    avatar: dict[str, Any] = JsonCol(dict)  # stage 7c: status, source footage, preview, video path
+    rough_cut_id: int | None = Field(default=None, foreign_key="rough_cut.id")
+    error: str = ""
     created_at: datetime = Field(default_factory=utcnow)
 
 

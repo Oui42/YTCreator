@@ -140,5 +140,15 @@ obchodzone), filmy ze źródeł jako kadr/wycinek zawsze z linkiem (`services/vi
 V2/V3 w XML (`xmeml.Overlay.layer`), sekcja „Przebitki” w karcie montażu. Testy:
 `tests/test_stage6.py` (Edge i LLM podmienione). Wstępny montaż zapisuje słowa na osi po montażu (`result.words`).
 
+Etap 7 (w toku, 2026-12-13): dodatek „Głos i avatar” — wspólny Python z PyTorch 2.9 cu128 w `<data>/runtime/ai`
+(`services/ai_runtime.py`, składniki `voice`/`avatar` w `state.json`), workery `app/workers/*.py` (samodzielne, JSON
+lines; w spec w `datas`, wyłączone z mypy). Zgoda i próbka głosu (`services/voice.py`: losowe zdanie z kodem,
+faster-whisper „base”, enkoder mówcy Chatterboxa, próg 0,82), tekst do czytania (`services/speech_text.py`,
+`num2words`), lektor → wstępny montaż (`agents/voiceover.py`, tabela `voiceover`, migracja 0008), avatar MuseTalk 1.5
+bez mmcv/ffmpeg (`services/avatar.py`; twarz także z filmu kanału — `footage`/`clean_range`), mikrofon w oknie
+programu (`desktop/permissions.py`), API `app/api/voice.py`, ekran `/scenariusze/:id/lektor`. Chatterbox z
+przypiętego commita GitHuba (`--no-deps`). Zgody nie wolno „nagrywać” syntezą mowy — test robi twórca. Testy:
+`tests/test_stage7.py` (workery i ASR podmienione).
+
 Dane w trakcie developmentu: `./.data/` (ustawione w `backend/.env`, plik poza repo; wzór w `.env.example`).
 Migracje: `backend/app/db/migrations/versions/` (alembic, uruchamiane automatycznie przy starcie).

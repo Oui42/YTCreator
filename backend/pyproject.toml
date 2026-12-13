@@ -26,6 +26,7 @@ dependencies = [
     "faster-whisper>=1.2.1",
     "av>=14,<16",
     "websockets>=14",
+    "num2words>=0.5.14",
 ]
 
 [dependency-groups]
@@ -57,7 +58,7 @@ select = ["E", "F", "I", "B", "UP", "SIM", "ASYNC"]
 python_version = "3.12"
 plugins = ["pydantic.mypy"]
 ignore_missing_imports = true
-exclude = ["app/db/migrations/"]
+exclude = ["app/db/migrations/", "app/workers/"]  # workers run in the add-on's own Python
 
 [[tool.mypy.overrides]]
 module = ["app.core.*", "app.llm.*", "app.agents.*"]

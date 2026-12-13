@@ -52,6 +52,11 @@ export default function RoughCutPage() {
     queryKey: contentKeys.roughCuts,
     queryFn: content.roughCuts,
   });
+  const hash = typeof window !== "undefined" ? window.location.hash : "";
+  useEffect(() => {
+    // "/montaz#ciecie-12" (from the voice-over page): show that timeline
+    if (cuts && hash.startsWith("#ciecie-")) document.getElementById(hash.slice(1))?.scrollIntoView();
+  }, [cuts, hash]);
   return (
     <div>
       <PageHeader title={t("cut.title")} subtitle={t("cut.description")} />
@@ -252,7 +257,7 @@ function CutCard({ cut }: { cut: RoughCut }) {
   };
 
   return (
-    <article className="card">
+    <article className="card scroll-mt-4" id={`ciecie-${cut.id}`}>
       <div className="flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1">
           <h3 className="truncate font-semibold">

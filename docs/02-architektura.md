@@ -102,7 +102,9 @@ channel_profile   id, name, youtube_channel_id, channel_url, language, niche, su
                   closing, phrases, pacing, explaining, avoid], style_analyzed_at, editing_style[json: avg_shot_s,
                   cuts_per_min, hook_cuts_per_min, pause_median_s, pause_p75_s, speech_share, rough_cut{...},
                   visual{shares, median_len_s, head_run_s, broll_len_s, broll_run_s, pip_share, …} (etap 6),
-                  videos[... shots[{start, end, kind, pip, note}]]], profile_origin(auto|manual),
+                  videos[... shots[{start, end, kind, pip, note}]]], voice[json: pending{text, code},
+                  consent{text, heard, text_score, verified_at, path, embedding}, reference{path, source,
+                  similarity, seconds}, lexicon, settings] (etap 7), profile_origin(auto|manual),
                   status(draft|active), last_discovery_at, last_run_at, created_at
 source            id, profile_id, type(rss|reddit|hn|yt_search|yt_channel|trends), name, config[json],
                   language, enabled, origin(discovered|catalog|user), status(active|proposed|blocked|stale),
@@ -134,6 +136,11 @@ rough_cut         id, profile_id, script_id?, source_path, status(processing|don
                   media[json], result[json: clips, retakes, shots, words(na osi po montażu), stats],
                   broll[json: status, dir, rhythm, items[{n, t0, t1, kind, text, source, highlight, graphic,
                   recording, file, status(ready|todo), note}], stats, folder] (etap 6), xml_path, created_at
+voiceover         id, profile_id, script_id, status(processing|done|failed), settings[json: exaggeration,
+                  cfg_weight, temperature, pause_s, script_version], chunks[json: {n, text, spoken, section,
+                  pause_after}], result[json: duration, timings, words, srt_path, chars], audio_path,
+                  avatar[json: status(processing|preview|done|failed), source, source_name, youtube_id?, start_s,
+                  end_s, path, media, preview_path, error], rough_cut_id?, error, created_at        # etap 7, migracja 0008
 script_version    id, script_id, number, content_md, author(ai|user), model, note, created_at
 run               id, profile_id, started_at, finished_at, status, stats[json], hardware_profile
 job               id, profile_id?, type, ref_id?(np. script_id), title, status(queued|running|done|failed|cancelled), progress(0-1),
@@ -235,6 +242,31 @@ godzinie nie uruchamia analizy od razu (pierwsza jutro).
   Działa w tle i w trybie deweloperskim; wymaga Edge (jest w Windows) — bez niego pozycje trafiają na listę
   „do zrobienia”.
 - Grafiki rysowane Pillow (`services/graphics.py`), palety z miniatur; podpis (pasek u dołu) z przezroczystością.
+
+## Etap 7 — głos i avatar
+
+- Dodatek „Głos i avatar”: osadzony Python 3.12 + PyTorch 2.9 (cu128, CPU bez karty NVIDIA) w
+  `<dane>/runtime/ai` (`services/ai_runtime.py`, `state.json`: base, cuda, components[voice, avatar]). Modele w
+  `<dane>/runtime/ai/models/hf` (cache Hugging Face). W Pythonie dodatku `sitecustomize.py` włącza `truststore`
+  (certyfikaty Windows), z wyjątkiem uruchomień pipa (`YTC_NO_TRUSTSTORE=1`).
+- Workery (`app/workers/voice_worker.py`, `avatar_worker.py`) są samodzielnymi skryptami bez importów z programu:
+  dostają plik JSON z zadaniem, wypisują linie JSON (postęp, wynik albo błąd) i kończą się (zwalniają VRAM).
+  `ai_runtime.run_worker` przed startem zwalnia modele Ollamy, a wołający trzyma slot LLM (`ctx.llm()`).
+  W spakowanym programie leżą w `app/workers` (`datas` w `packaging/ytcreator.spec`); mypy ich nie sprawdza.
+- Pliki: `<dane>/voice/<id kanału>/` (zgoda.wav, probka.wav, odsluch.wav, uploads/, footage/ — pobrane własne
+  filmy na avatara), `<dane>/voiceovers/<id>/`
+  (lektor.wav, lektor.srt, avatar.mp4, avatar_podglad.mp4). Usunięcie lektora usuwa zrobiony z niego montaż;
+  usunięcie kanału — głos i lektory; „Wycofaj zgodę” — folder głosu (lektory zostają).
+- Lektor jako montaż: `voiceover.assemble` tworzy/aktualizuje `rough_cut` (źródło: lektor.wav albo avatar.mp4,
+  jedno cięcie, słowa z czasami lektora, znaczniki sekcji) i XML; istniejący plan przebitek jest zachowany.
+- Avatar z filmu na kanale: `avatar.footage` podpowiada ujęcia „gadającej głowy” z `editing_style.videos[].shots`
+  (bez PiP, najdłuższe, początek filmu na końcu listy), `fetch_footage` pobiera własny film raz
+  (`video_sources.download`), a `clean_range` wybiera w ujęciu część bez napisów, grafik, zbliżeń i ściemnień:
+  boki kadru (96×54, 4 kl./s) porównywane z najczęstszym wyglądem tła we wszystkich ujęciach głowy tego filmu
+  (próg 5/255); gdy w ujęciu brak 5 s czystego obrazu — najdłuższa czysta część innego ujęcia. API przyjmuje
+  tylko `youtube_id` filmów twórcy (`own_video` albo `editing_style`).
+- Mikrofon w oknie programu: pywebview nie obsługuje próśb WebView2 o uprawnienia, więc `desktop/permissions.py`
+  podpina `CoreWebView2.PermissionRequested` i zezwala na mikrofon tylko stronie programu (`http://127.0.0.1:<port>`).
 
 ## Bezpieczeństwo i prywatność
 

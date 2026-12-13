@@ -3,7 +3,7 @@ import { EditorView } from "@codemirror/view";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import CodeMirror, { type ReactCodeMirrorRef, type ViewUpdate } from "@uiw/react-codemirror";
 import clsx from "clsx";
-import { ArrowLeft, Copy, History, ImageIcon, MonitorPlay, Scissors, RefreshCw, Save, Sparkles, Wand2 } from "lucide-react";
+import { ArrowLeft, Copy, History, ImageIcon, Mic, MonitorPlay, Scissors, RefreshCw, Save, Sparkles, Wand2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import { Link, useParams } from "react-router";
@@ -270,6 +270,10 @@ export default function ScriptEditorPage() {
           <Link to={`/montaz?scenariusz=${script.id}`} className="btn-secondary">
             <Scissors className="h-4 w-4" aria-hidden />
             {t("editor.roughCut")}
+          </Link>
+          <Link to={`/scenariusze/${script.id}/lektor`} className="btn-secondary">
+            <Mic className="h-4 w-4" aria-hidden />
+            {t("editor.voice")}
           </Link>
           <Link to={`/scenariusze/${script.id}/miniatury`} className="btn-secondary">
             <ImageIcon className="h-4 w-4" aria-hidden />

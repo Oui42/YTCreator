@@ -517,7 +517,8 @@
     "exportPdf": "PDF (.pdf)",
     "exportMd": "Markdown (.md)",
     "titleThumb": "Tytuł i miniatura",
-    "roughCut": "Wstępny montaż"
+    "roughCut": "Wstępny montaż",
+    "voice": "Lektor (Twój głos)"
   },
   "materials": {
     "newsEmpty": "Brak nowości. Uruchom analizę na Pulpicie, a pojawią się tu streszczenia artykułów z Twojej niszy.",
@@ -828,5 +829,113 @@
       "frame": "Kadr"
     },
     "applyMoment": "Pobierz ten moment"
+  },
+  "voice": {
+    "backToScript": "Wróć do scenariusza",
+    "intro": "Program czyta scenariusz Twoim głosem — na Twoim komputerze. Najpierw nagrywasz zgodę (program klonuje tylko głos osoby, która ją nagrała), potem słuchasz próbki i generujesz lektora. Z lektora powstaje wstępny montaż, do którego dobierzesz przebitki i który otworzysz w Premiere.",
+    "addon": {
+      "title": "Dodatek „Głos i avatar”",
+      "help": "Model mowy Chatterbox (Resemble AI) i PyTorch, pobierane jednorazowo. Działa najlepiej na karcie NVIDIA; na czas czytania program zwalnia modele AI z karty.",
+      "unsupported": "Dodatek działa na razie tylko w systemie Windows.",
+      "install": "Pobierz i zainstaluj (ok. {gb} GB)",
+      "ready": "Zainstalowany ({gb} GB na dysku).",
+      "cpu": "Bez karty NVIDIA czytanie będzie bardzo wolne.",
+      "license": "Licencja modelu: MIT (także do użytku komercyjnego). Każde nagranie ma niesłyszalny znak wodny (Perth), który pozwala rozpoznać mowę wygenerowaną przez AI.",
+      "privacy": "Pobierane z python.org, PyTorch, GitHuba (Resemble AI) i Hugging Face. Twój głos i teksty nie wychodzą z komputera.",
+      "remove": "Usuń dodatek",
+      "removeConfirm": "Usunąć dodatek z dysku? Nagrania i lektory zostaną.",
+      "removeYes": "Tak, usuń"
+    },
+    "mic": {
+      "start": "Nagraj mikrofonem",
+      "again": "Nagraj jeszcze raz",
+      "stop": "Zatrzymaj ({s})",
+      "file": "Wybierz plik",
+      "denied": "Brak dostępu do mikrofonu. Zezwól na mikrofon albo wybierz plik z nagraniem.",
+      "tooShort": "Nagraj co najmniej {s} s."
+    },
+    "consent": {
+      "title": "Twój głos — zgoda",
+      "help": "Przeczytaj na głos wylosowane zdanie, spokojnie i naturalnie, w cichym miejscu (ok. 15–20 s). Program sprawdzi, czy zdanie zostało przeczytane, i zapamięta barwę Twojego głosu. To nagranie będzie też próbką, którą klonuje model.",
+      "start": "Wylosuj zdanie zgody",
+      "newPhrase": "Wylosuj inne zdanie",
+      "check": "Sprawdź i zapisz zgodę",
+      "done": "Zgoda nagrana i sprawdzona ({date})."
+    },
+    "reference": {
+      "title": "Próbka głosu do klonowania",
+      "fromConsent": "z nagrania zgody",
+      "fromFile": "z pliku",
+      "fromVideo": "z Twojego filmu",
+      "length": "{s} s",
+      "match": "zgodność z nagraniem zgody {p}%",
+      "change": "Zmień próbkę (lepsza jakość: dobry mikrofon, 10–20 s mowy)",
+      "help": "Próbka musi być Twoim głosem — program porówna ją z nagraniem zgody i odrzuci inny głos. Najlepiej czysta mowa bez muzyki, tak jak brzmisz w filmach.",
+      "use": "Użyj tej próbki",
+      "video": "Fragment Twojego filmu",
+      "pickVideo": "Wybierz film…",
+      "from": "Od sekundy",
+      "useVideo": "Pobierz i użyj"
+    },
+    "settings": {
+      "title": "Brzmienie i wymowa",
+      "expression": "Ekspresja: {v}",
+      "expressionHelp": "Wyżej — bardziej emocjonalnie i szybciej; niżej — spokojniej.",
+      "pace": "Wierność próbce: {v}",
+      "paceHelp": "Niżej — wolniej i wyraźniej (gdy próbka jest szybka); domyślnie 0,5.",
+      "lexicon": "Wymowa (jedna linia: słowo = jak przeczytać)",
+      "lexiconHelp": "Np. „Blender = blender”, „GPU = dżi pi ju”. Liczby i skróty program rozwija sam.",
+      "save": "Zapisz",
+      "saved": "Zapisano."
+    },
+    "forget": {
+      "button": "Wycofaj zgodę i usuń mój głos",
+      "confirm": "Usunąć nagranie zgody, próbkę i dane głosu? Gotowe lektory zostaną.",
+      "yes": "Tak, usuń"
+    },
+    "read": {
+      "title": "Lektor",
+      "outline": "To szczegółowy konspekt, nie pełny tekst — lektor przeczyta punkty tak, jak są. Lepiej brzmi scenariusz w trybie „pełny tekst”.",
+      "estimate": "Ok. {min} czytania, {n} fragmentów, pauzy ok. {pause} s (z Twoich filmów).",
+      "showText": "Pokaż, co przeczyta lektor",
+      "preview": "Odsłuch (pierwsze zdania)",
+      "all": "Przeczytaj cały scenariusz",
+      "disclosure": "Film z głosem albo twarzą wygenerowaną przez AI, który wygląda realistycznie, oznacz w YouTube Studio („Zmienione lub syntetyczne treści”)."
+    },
+    "row": {
+      "title": "Lektor z {date}",
+      "failed": "Nie udało się.",
+      "srt": "Napisy (SRT)",
+      "timeline": "Otwórz montaż (przebitki, XML)",
+      "remove": "Usunąć tego lektora?",
+      "removeWithCut": "Usunąć tego lektora i zrobiony z niego montaż?"
+    },
+    "avatar": {
+      "title": "Avatar (Twoja twarz mówi tekst lektora)",
+      "ready": "Avatar gotowy",
+      "beta": "eksperyment",
+      "help": "Program weźmie Twoją twarz z fragmentu filmu, w którym mówisz do kamery, i dopasuje ruch ust do lektora. Zacznij od podglądu 10 s — całość trwa długo.",
+      "choose": "Wybierz nagranie",
+      "path": "Nagranie z Twoją twarzą",
+      "pathPlaceholder": "np. D:\\Nagrania\\gadajaca-glowa.mp4",
+      "preview": "Podgląd (10 s)",
+      "all": "Zrób avatar do całego lektora",
+      "onTimeline": "Avatar jest na ścieżce V1 w montażu.",
+      "label": "Używaj tylko nagrań własnej twarzy. Realistyczny avatar oznacz w YouTube Studio jako treść syntetyczną.",
+      "install": "Pobierz model avatara (ok. {gb} GB)",
+      "license": "MuseTalk 1.5 (Tencent Music, licencja MIT), VAE Stability AI (MIT), Whisper tiny (Apache-2.0), wykrywanie twarzy face-alignment (BSD).",
+      "from": "Od",
+      "to": "Do",
+      "rangeHelp": "Fragment, na którym mówisz do kamery (do 20 s, min:s; pusto — od początku).",
+      "source": "Skąd wziąć Twoją twarz",
+      "fromChannel": "Z filmu na kanale",
+      "fromFile": "Z pliku",
+      "footageHelp": "Ujęcia z Twoich filmów, w których mówisz do kamery (z analizy stylu montażu). Najlepsze jest już wybrane. Po pobraniu filmu (raz, w 1080p) program sam znajdzie w ujęciu część bez napisów, grafik i zmian kadru — gdy jej brak, weźmie najczystszą z innego ujęcia tego filmu.",
+      "fragment": "{from}–{to} ({s} s)",
+      "best": "polecany",
+      "noFootage": "W przeanalizowanych filmach nie znalazłem dłuższych ujęć, w których mówisz do kamery. Wybierz plik z nagraniem.",
+      "needStyle": "Najpierw przeanalizuj styl montażu (Mój kanał → Styl montażu) — wtedy znajdę fragmenty z Twoją twarzą. Możesz też wybrać plik.",
+      "used": "Użyty fragment filmu: {from}–{to} (część ujęcia bez napisów i zmian kadru)."
+    }
   }
 }
