@@ -1,0 +1,178 @@
+# 02 — Architektura
+
+## Decyzja: program okienkowy z interfejsem webowym (backend Python + frontend React w oknie WebView2)
+
+```
+┌──────────── Okno programu (pywebview → WebView2) · ikona w zasobniku (pystray) ─────┐
+│  React + TS + Vite  ·  Tailwind  ·  TanStack Query  ·  edytor Markdown (CodeMirror) │
+└───────────────▲───────────────────────────────▲────────────────────────────────────┘
+                │ REST (JSON)                   │ SSE (postęp zadań, strumień tekstu LLM)
+┌───────────────┴───────────────────────────────┴────────────────────────────────────┐
+│ FastAPI (127.0.0.1:8765)                                                           │
+│  api/  ── routery: channel, sources, items, videos, trends, ideas, scripts, jobs,  │
+│           settings, system                                                         │
+│  core/ ── konfiguracja, profil sprzętowy, kolejka zadań, harmonogram, zdarzenia    │
+│  collectors/ ── youtube, rss, reddit, hackernews, (trends)                         │
+│  agents/ ── pipeline + agenci + prompty                                            │
+│  llm/ ── klient Ollama, embeddingi, kontrola kontekstu, structured output           │
+│  db/ ── SQLModel + SQLite (wektory jako BLOB float32, podobieństwo w numpy)         │
+└───────────────┬───────────────────────────────┬────────────────────────────────────┘
+                │ HTTP localhost:11434          │ HTTPS (dane publiczne)
+          ┌─────┴─────┐                ┌────────┴──────────────────────────┐
+          │  Ollama   │                │ YouTube API / yt-dlp, RSS, Reddit │
+          └───────────┘                └───────────────────────────────────┘
+```
+
+**Dlaczego tak:**
+- Python ma najlepszy ekosystem do AI/scrapingu (yt-dlp, feedparser, youtube-transcript-api, faster-whisper).
+- UI w przeglądarce = najprostszy sposób na ładny, czytelny interfejs i dobry edytor Markdown.
+- Ollama: prosta instalacja na Windows, obsługa GPU NVIDIA/AMD/CPU, zarządzanie modelami, structured output
+  (`format` = JSON Schema), `keep_alive` do kontroli VRAM. Warstwa `llm/` ma być abstrakcją — żeby dało się
+  później dodać llama.cpp server / LM Studio (API zgodne z OpenAI).
+- **Program okienkowy** (`app/desktop`): pywebview otwiera natywne okno z silnikiem WebView2 (Edge, wbudowany
+  w Windows 11), backend działa w tym samym procesie w wątku. Uruchamiany przez `pythonw` ze skrótu — bez konsoli.
+  Zamknięcie okna: okno wyboru „Minimalizuj do zasobnika / Zamknij program / Anuluj” z opcją zapamiętania
+  (ustawienie `app.close_action`: ask | tray | quit, zmieniane też w Ustawienia → Aplikacja). Wyjście zatrzymuje
+  serwer, ikonę w zasobniku i Ollamę (jeśli to program ją uruchomił) i kończy proces.
+- Później: pakowanie do jednego `.exe`/instalatora (PyInstaller + Inno Setup), żeby nie wymagać Pythona i Node.
+
+Odrzucone: Tauri (wymaga Rusta i osobnego procesu backendu do pilnowania), Electron (ciężki), czysty desktop Qt (gorszy edytor/UX, wolniejszy rozwój), LangChain/CrewAI
+(zbędna warstwa, trudniej kontrolować małe modele — piszemy cienki własny pipeline).
+
+## Struktura repozytorium (stan po etapie 1)
+
+```
+YTCreator/
+├─ CLAUDE.md
+├─ docs/
+├─ backend/
+│  ├─ pyproject.toml            # uv
+│  ├─ app/
+│  │  ├─ main.py                # FastAPI app, routery, migracje + odzyskanie przerwanych zadań, truststore
+│  │  ├─ api/                   # routery HTTP: system (AI/sprzęt), app_settings, content (etap 1)
+│  │  ├─ services/              # settings_store, ai_config, profiles (aktywny profil), embeddings (cache wektorów)
+│  │  ├─ core/
+│  │  │  ├─ config.py           # ustawienia (pydantic-settings, .env)
+│  │  │  ├─ hardware.py         # wykrywanie sprzętu
+│  │  │  ├─ jobs.py             # zadania w tle (trwałe w bazie), postęp, anulowanie, PriorityGate dla LLM
+│  │  │  └─ events.py           # szyna zdarzeń SSE
+│  │  ├─ collectors/
+│  │  │  ├─ youtube.py          # yt-dlp (kanał, lista filmów, wyszukiwanie, szczegóły), RSS kanału, transkrypcje
+│  │  │  ├─ web.py              # RSS/Atom, autodetekcja kanału RSS, tekst artykułu (trafilatura)
+│  │  │  └─ catalog.py          # startowy katalog stron niszy (tylko kandydaci do oceny)
+│  │  ├─ agents/                # kroki pipeline'u: channel (ProfileBuilder), discovery (SourceScout),
+│  │  │  │                      # collect, analyze (prefiltr, NewsScout, VideoScout), ideas (Ideator),
+│  │  │  │                      # scripts (ScriptWriter), run (cały przebieg „Odśwież analizę”)
+│  │  │  └─ prompts/*.md        # szablony Jinja2: część systemowa, linia ===USER===, część użytkownika
+│  │  ├─ llm/
+│  │  │  ├─ client.py           # Ollama (generate, chat, chat_stream, embed, pull, benchmark)
+│  │  │  ├─ service.py          # rola → model, chat_json (schemat + 1 poprawka), stream_text, embed_texts
+│  │  │  └─ profiles.py         # profile sprzętowe i katalog modeli
+│  │  ├─ desktop/               # program okienkowy (pywebview + zasobnik)
+│  │  └─ db/
+│  │     ├─ models.py           # SQLModel
+│  │     ├─ session.py
+│  │     └─ migrations/         # alembic
+│  └─ tests/                    # atrapa LLM i YouTube — bez sieci i Ollamy
+├─ frontend/
+│  ├─ package.json
+│  └─ src/
+│     ├─ pages/                 # Dashboard, Ideas, Scripts, ScriptEditor, Materials (Nowości/Filmy), Channel, settings/*
+│     ├─ components/            # Layout, JobBar, ScriptOptionsDialog, ui.tsx (Modal, Badge, ChipsInput…)
+│     ├─ lib/                   # api.ts (klient), events.ts (SSE + klucze zapytań), queries.ts, format.ts, theme.ts
+│     └─ i18n/pl.json
+└─ scripts/
+   ├─ install.ps1               # zależności, build frontendu, ikona, skrót na pulpicie (program bez konsoli)
+   └─ start.ps1                 # tryb deweloperski w przeglądarce (-Dev: Vite + --reload)
+```
+
+Dane użytkownika: `%LOCALAPPDATA%\YTCreator\` → `ytcreator.db`, `cache/` (transkrypcje, miniatury), `logs/`,
+`exports/`. Ścieżka konfigurowalna (`YTC_DATA_DIR`). Uwaga: w środowisku deweloperskim Claude może używać
+`./.data/` w repo (w `.gitignore`).
+
+## Model danych (SQLite)
+
+```
+channel_profile   id, name, youtube_channel_id, channel_url, language, niche, subtopics[json],
+                  keywords[json], search_languages[json], formats[json: {name, weight}],
+                  typical_length_min, audience, style_notes, profile_origin(auto|manual),
+                  last_discovery_at, created_at
+source            id, profile_id, type(rss|reddit|hn|yt_search|yt_channel|trends), name, config[json],
+                  language, enabled, origin(discovered|catalog|user), status(active|proposed|blocked|stale),
+                  score, score_reason, last_fetched_at, last_error, fetch_interval_min
+item              id, source_id, kind(article|post|video), external_id, url, title, author,
+                  published_at, fetched_at, raw_text, lang, content_hash, cluster_id?, status
+                  (new|processed|ignored|error)
+video_meta        item_id, channel_id, channel_title, duration_s, views, likes, comments,
+                  thumbnail_url, outlier_score, transcript_status, transcript_path
+item_analysis     item_id, summary_pl, tags[json], relevance(0-100), key_points[json],
+                  model, prompt_version, created_at
+embedding         kind(item|own_video|idea), ref_id, model, dim, vector[BLOB float32, znormalizowany]
+trend             id, profile_id, label, description, direction, score, first_seen, last_seen
+trend_item        trend_id, item_id
+trend_snapshot    trend_id, date, item_count, engagement_sum        # do wykresów dynamiki
+own_video         id, profile_id, youtube_id, title, description, published_at, views, likes,
+                  duration_s, transcript_path, topics[json]
+channel_insight   profile_id, covered_topics[json], best_formats[json], style_summary, updated_at
+idea              id, profile_id, run_id, title, angle, audience, format, effort(S|M|L),
+                  rationale, scores[json: freshness, potential, fit, uniqueness, total],
+                  similar_own_video_ids[json], status(new|saved|rejected|scripted), reject_reason,
+                  origin(ai|user), created_at
+idea_source       idea_id, item_id | trend_id
+script            id, idea_id?, title, current_version_id, options[json], created_at, updated_at
+script_version    id, script_id, number, content_md, author(ai|user), model, note, created_at
+run               id, profile_id, started_at, finished_at, status, stats[json], hardware_profile
+job               id, profile_id?, type, ref_id?(np. script_id), title, status(queued|running|done|failed|cancelled), progress(0-1),
+                  message, error, result[json], created_at, started_at, finished_at
+setting           key, value[json]
+```
+
+Zasady:
+- `content_hash` (znormalizowany tytuł + URL kanoniczny) do deduplikacji; bliskie duplikaty przez podobieństwo
+  embeddingów (> ~0.9) łączymy w ten sam klaster.
+- Wyniki LLM zapisują `model` i `prompt_version` — pozwala to ponowić analizę po zmianie promptu/modelu.
+- Scenariusze nigdy nie są nadpisywane: edycja użytkownika = autozapis do wersji roboczej; „Zapisz wersję”
+  lub regeneracja tworzy nowy `script_version`.
+
+## Kolejka zadań i współbieżność
+
+- Własna, prosta kolejka w procesie (asyncio) z trwałym stanem w tabeli `job` (bez Celery/Redis).
+- **Dwie pule:**
+  - `io` — pobieranie danych (współbieżność np. 4–8, limit per domena),
+  - `llm` — wywołania modeli; współbieżność = `profile.llm_parallel` (zwykle 1).
+- Zadania LLM grupowane wg modelu, żeby uniknąć przeładowań VRAM (najpierw wszystkie streszczenia modelem
+  „szybkim”, potem analiza modelem „głównym”).
+- Priorytety: interaktywne (generowanie scenariusza, akcje w edytorze) > przebieg w tle. Interaktywne zadanie
+  może wywłaszczyć kolejkę przebiegu między krokami.
+- Anulowanie: flaga sprawdzana między krokami + przerwanie strumienia HTTP do Ollamy.
+- Postęp i strumienie tekstu: Server-Sent Events `/api/events` i `/api/scripts/{id}/stream`.
+
+## API (stan po etapie 1)
+
+```
+GET  /api/system/health | hardware | ai        PUT /api/system/ai
+POST /api/system/ollama/start   POST /api/system/models/pull (SSE)   POST /api/system/benchmark
+GET/PUT /api/app/settings       POST /api/desktop/show
+GET  /api/events                                 SSE: {type: job, job} | {type: script, script_id, event, text}
+GET  /api/jobs                  POST /api/jobs/{id}/cancel
+GET  /api/profile               PUT /api/profile          POST /api/profile/analyze {url} → zadanie
+GET  /api/sources               POST /api/sources {url}   PATCH /api/sources/{id} {status}
+POST /api/sources/discover → zadanie
+POST /api/runs → zadanie „Odśwież analizę” (odkrywanie, gdy brak źródeł → zbieranie → analiza → pomysły)
+GET  /api/materials?kind=article|video&days=&min_relevance=&sort=relevance|date|outlier&language=&q=
+GET  /api/ideas?status=new|saved|rejected|scripted|all     PATCH /api/ideas/{id} {status, reject_reason}
+GET  /api/scripts   GET /api/scripts/defaults   POST /api/scripts {idea_id | title, options} → {script, job}
+GET  /api/scripts/{id}   PUT /api/scripts/{id} {draft_md, status}   DELETE /api/scripts/{id}
+POST /api/scripts/{id}/versions   GET /api/scripts/{id}/versions/{n}
+POST /api/scripts/{id}/regenerate {options}   — najpierw zapisuje bieżący szkic jako wersję użytkownika
+```
+
+Planowane później: trendy, asystent fragmentów scenariusza (`assist`), diff wersji, wiele profili w UI.
+
+## Bezpieczeństwo i prywatność
+
+- Serwer nasłuchuje wyłącznie na `127.0.0.1`. CORS tylko dla adresu frontendu.
+- Treści pobrane z internetu traktujemy jako dane: w promptach w wyraźnych ogranicznikach, z instrukcją,
+  że to materiał do analizy, a nie polecenia (ochrona przed prompt injection w opisach filmów/artykułów).
+- Markdown renderowany z sanitizacją (bez surowego HTML).
+- Klucz API w `.env` / tabeli `setting` (lokalnie), maskowany w UI i logach.

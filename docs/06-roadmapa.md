@@ -1,0 +1,123 @@
+# 06 — Roadmapa, decyzje, otwarte pytania
+
+## Etapy
+
+Zasada: każdy etap kończy się działającą, używalną aplikacją, którą użytkownik może sprawdzić.
+
+### Etap 0 — Fundamenty ✅ (2026-12-13)
+- [x] `git init`, `.gitignore`, struktura `backend/` + `frontend/`, `uv`, Vite, ruff, pytest, vitest
+- [x] FastAPI z `/api/system/health`, SQLite + alembic, konfiguracja `.env`
+- [x] Frontend: layout z menu, routing, słownik `pl.json`, motyw jasny/ciemny/systemowy
+- [x] `scripts/start.ps1` + `start.cmd` (dwuklik)
+- [x] Wykrywanie sprzętu + profile + klient Ollama (lista modeli, pull z postępem SSE, test wydajności,
+      uruchamianie Ollamy z aplikacji), ekran Ustawienia → AI i sprzęt
+- [x] Program okienkowy: okno bez konsoli, ikona w zasobniku, okno wyboru przy zamykaniu, jedna instancja,
+      zakładka Ustawienia → Aplikacja, `scripts/install.ps1` tworzy skrót na pulpicie
+- Zweryfikowane na maszynie użytkownika: profil „Średni GPU”, gemma3:12b ≈ 66 tokenów/s w całości na GPU,
+  poprawna polszczyzna w próbce.
+
+### Etap 1 — MVP: od źródeł do scenariusza ✅ (2026-12-13)
+- [x] Dodanie kanału linkiem (`/channel/UC…`, `@handle`, `/c/…`, link do filmu) + ProfileBuilder
+      (tematyka, podtematy, słowa kluczowe PL/EN, formaty z wagami, długość, styl, języki) z ekranem zatwierdzenia/edycji
+- [x] Embeddingi (bge-m3, wektory float32 w SQLite, podobieństwo w numpy)
+- [x] SourceScout v1: frazy per język (`fast`), `ytsearch`, RSS kandydatów, ocena dopasowanie × aktywność × zasięg;
+      katalog stron niszy z weryfikacją/autodetekcją RSS; auto-włączanie najlepszych, reszta jako propozycje
+- [x] Kolektory: YouTube RSS kanałów, RSS/Atom stron (ostatnie 45 dni, deduplikacja po hashu)
+- [x] Kolejka zadań (trwała w bazie), postęp na żywo (SSE `/api/events`), anulowanie, priorytet zadań interaktywnych do LLM
+- [x] Prefiltr embeddingami + budżet per profil sprzętowy; NewsScout + VideoScout (outlier score z korektą wieku,
+      transkrypcje, map-reduce dla długich)
+- [x] Ideator: pomysły tylko ze źródłami (walidacja numerów materiałów), pomijanie podobnych do własnych filmów
+      i powtórek, oceny, „nowy format”
+- [x] Ekran Pomysły (nowe/zapisane/ze scenariuszem/odrzucone z powodem)
+- [x] ScriptWriter (konspekt JSON → sekcje strumieniowane) + edytor CodeMirror z podglądem, autozapis, wersje,
+      przywracanie, ponowne generowanie bez utraty edycji, eksport .md (systemowe okno zapisu w programie), kopiowanie
+- [x] Ekrany Nowości i Filmy (filtry, sortowanie), Mój kanał, Ustawienia → Źródła, Pulpit z listą kroków i pasek zadań
+- Test na prawdziwych danych (kanał testowy): profil 1 min, pełna analiza ok. 10 min (33 źródła, 271 materiałów,
+  30 filmów + 19 artykułów przeanalizowanych, 10 pomysłów), scenariusz ~5 min w ok. 2 min.
+
+### Etap 2 — Jakość i dopasowanie
+- [ ] Deduplikacja semantyczna, prefilter
+- [ ] **Wiele profili kanałów**: przełącznik w UI, „+ Dodaj kanał”, izolacja danych per profil
+- [ ] SourceScout v2: Reddit (wyszukiwarka subredditów), domeny z opisów filmów, utrzymanie źródeł
+      (wygasłe, słabe, zablokowane), okresowe ponowne odkrywanie
+- [ ] ChannelAnalyst (transkrypcje własnych filmów → styl, poruszone tematy) i użycie w Ideatorze/ScriptWriterze
+- [ ] Scoring pomysłów + ostrzeżenia o podobieństwie + uczenie się z odrzuceń (korekta wag)
+- [ ] Akcje AI w edytorze (zaznaczenie → propozycja z diffem), regeneracja sekcji, porównanie wersji
+- [ ] Reddit + Hacker News, Pulpit
+
+### Etap 3 — Trendy i automatyzacja
+- [ ] TrendAnalyst (klastry, dynamika, wykresy), ekran Trendy
+- [ ] Harmonogram przebiegów (opcjonalny, domyślnie wyłączony), przebieg przyrostowy, budżety per profil
+- [ ] Opcjonalny klucz YouTube API z licznikiem limitu
+- [ ] Pełny kreator pierwszego uruchomienia (sprzęt, pobieranie modeli, profil, źródła w jednym przepływie)
+
+### Etap 4 — Wygoda i dystrybucja
+- [ ] ASR (faster-whisper) dla filmów bez napisów
+- [ ] Eksport .docx/PDF, tryb promptera
+- [ ] Katalogi startowe dla innych nisz (gaming, tech, kulinaria…) i interfejs w innych językach
+- [ ] Auto-aktualizacja yt-dlp; pakowanie do jednego .exe/instalatora (PyInstaller + Inno Setup) — bez wymogu Pythona i Node
+- [ ] Opcjonalnie: arXiv cs.GR, GitHub releases, Google Trends; analiza komentarzy (pytania widzów)
+
+## Dziennik decyzji
+
+| Data | Decyzja | Powód |
+|---|---|---|
+| 2026-12-13 | Lokalna aplikacja webowa: FastAPI + React/Vite, później ewentualnie Tauri | Najlepszy ekosystem AI w Pythonie + najłatwiejszy czytelny UI i edytor MD |
+| 2026-12-13 | Ollama jako runtime LLM, za abstrakcją `llm/` | Prosta instalacja na Windows, GPU/CPU, JSON Schema output, keep_alive |
+| 2026-12-13 | Własny pipeline zamiast LangChain/CrewAI | Małe modele wymagają ścisłej kontroli; mniej zależności |
+| 2026-12-13 | SQLite zamiast osobnej bazy wektorowej; ~~sqlite-vec~~ → wektory jako BLOB float32 + numpy | Jeden plik, łatwy backup; przy tysiącach wektorów numpy wystarcza, bez rozszerzenia natywnego |
+| 2026-12-13 | Modele wskazywane rolą (`fast/main/writer/embed`), mapowane profilem sprzętowym | Dopasowanie do sprzętu bez zmian w kodzie |
+| 2026-12-13 | YouTube działa bez klucza API (RSS + yt-dlp), klucz opcjonalny | Niski próg wejścia; drogi `search.list` w API |
+| 2026-12-13 | Scenariusz: konspekt JSON → sekcje osobno | Mieści się w małym kontekście, lepsza jakość, stream sekcjami |
+| 2026-12-13 | Tryby scenariusza `full` / `outline` wybierane przełącznikiem | Decyzja użytkownika |
+| 2026-12-13 | Analiza ręczna (na przycisk), harmonogram opcjonalny | Decyzja użytkownika |
+| 2026-12-13 | ~~Aplikacja w przeglądarce~~ → program okienkowy: pywebview (WebView2) + pystray, backend w tym samym procesie, start przez `pythonw` ze skrótu | Decyzja użytkownika; pywebview zamiast Tauri — bez Rusta, jeden proces Pythona łatwo zamknąć w całości |
+| 2026-12-13 | Zamykanie okna: pytanie (zasobnik / zamknij / anuluj) z opcją zapamiętania; Ollama zatrzymywana przy wyjściu tylko, jeśli program ją uruchomił | Decyzja użytkownika; nie wyłączamy cudzej instancji Ollamy |
+| 2026-12-13 | Start bez klucza YouTube API | Decyzja użytkownika |
+| 2026-12-13 | Aplikacja dla każdego twórcy: profil wyprowadzany automatycznie z kanału, wszystko per profil | Decyzja użytkownika |
+| 2026-12-13 | Źródła odkrywane automatycznie (SourceScout) już w MVP; katalogi nisz tylko jako podpowiedź | Użytkownik nie ma własnych źródeł, inni twórcy też często nie mają |
+| 2026-12-13 | Języki wyszukiwania i preferowane formaty jako edytowalne listy per profil | Każdy twórca ma inne upodobania |
+| 2026-12-13 | Embeddingi przeniesione do etapu 1 | Potrzebne do oceny dopasowania odkrytych źródeł |
+| 2026-12-13 | Stack: React 19, React Router 8, TanStack Query 5, Tailwind 4, Vite 8, TS 7; FastAPI + SQLModel + alembic | Aktualne wersje w chwili startu |
+| 2026-12-13 | Produkcyjnie backend serwuje zbudowany frontend (jeden port 8765); Vite tylko w trybie dev | Prostsze uruchamianie dla użytkownika |
+| 2026-12-13 | YouTube: RSS kanałów jako główne źródło danych (daty, wyświetlenia, opisy), yt-dlp tylko do wyszukiwania, listy filmów kanału i szczegółów wybranych filmów | RSS jest szybki i bez limitów; `ytsearch` nie zwraca dat |
+| 2026-12-13 | `truststore` — Python korzysta z magazynu certyfikatów Windows | Antywirusy/proxy z inspekcją TLS (np. na maszynie dev) psuły HTTPS |
+| 2026-12-13 | Treści z internetu w promptach zawsze w znacznikach `<<< >>>` z zakazem wykonywania poleceń | Ochrona przed prompt injection z artykułów/opisów filmów |
+| 2026-12-13 | Wyjście małych modeli czyszczone w kodzie (wstępy „Oto tekst…”, przypisy, wskazówki [EKRAN]); numery materiałów usuwane z uzasadnień pomysłów | Małe modele trzymają się formatu niedokładnie; źródła pokazujemy osobno |
+| 2026-12-13 | Źródła z dopasowaniem < 50% trafiają tylko do propozycji; pomysły tylko z materiałów o trafności ≥ 55 | Pierwszy test dał kilka źródeł spoza tematyki (fotografia, grawerowanie) |
+| 2026-12-13 | Kandydaci modeli dla „Średni GPU”: qwen3:4b / qwen3:14b / gemma3:12b / bge-m3 (`app/llm/profiles.py`) | gemma3:12b już był na maszynie i dobrze pisze po polsku; reszta do weryfikacji |
+
+## Odpowiedzi użytkownika (2026-12-13)
+
+| Pytanie | Odpowiedź | Wpływ |
+|---|---|---|
+| Tematyka | Blender / 3D, Photoshop / 2D, AI w grafice | Zestaw startowy źródeł i słów kluczowych tylko dla tych obszarów |
+| Widzowie | Mieszanka poziomów | Poziom wybierany per scenariusz, domyślnie „początkujący + średni” |
+| Długość filmów | Do 10 minut | Domyślnie ~8 min (~1100 słów pełnego tekstu); krótsze formaty w Ideatorze |
+| Klucz YouTube API | Na start bez klucza | Etap 1 tylko RSS + yt-dlp; klucz w etapie 3 jako opcja |
+| Języki filmów | Angielski + inne | Lista języków w profilu kanału, domyślnie `en`; streszczenia zawsze po polsku |
+| Kiedy analiza | Na przycisk | Harmonogram w etapie 3, domyślnie wyłączony |
+| Gdzie aplikacja | ~~W przeglądarce~~ → **osobny program okienkowy** (zmiana 2026-12-13) | Bez konsoli, zasobnik, okno wyboru przy zamykaniu, proces kończy się po zamknięciu |
+| Forma scenariusza | Przełącznik | Tryby `full` (tekst do przeczytania) i `outline` (szczegółowy konspekt) |
+
+| Kanał | `https://www.youtube.com/channel/UCCjHJiv0Y-da4taBwnFQksw` | Profil testowy; docelowo każdy twórca dodaje swój kanał |
+| Własne źródła | Brak — aplikacja ma szukać sama | Agent SourceScout w etapie 1 |
+| Języki | Angielski, niemiecki, hiszpański, japoński | Domyślne `search_languages` profilu testowego; lista per profil |
+| Formaty | Tutoriale, newsy, porównania | Domyślne formaty profilu testowego; formaty per profil z wagami |
+
+## Otwarte pytania do użytkownika
+
+Brak na teraz. Kolejne pojawią się przy testach z prawdziwymi danymi (np. trafność znalezionych źródeł).
+
+## Ryzyka
+
+| Ryzyko | Łagodzenie |
+|---|---|
+| Automatycznie znalezione źródła są nietrafne lub spamerskie | Ocena wieloczynnikowa, top-K auto, reszta jako propozycje, blokowanie przez twórcę, spadek oceny przy niskiej trafności |
+| Wiele języków × wiele fraz = dużo zapytań wyszukiwania | Budżet zapytań per przebieg, odkrywanie rzadko (co ~7 dni), cache wyników |
+| Słaba polszczyzna małych modeli | Test PL przy wyborze modeli, osobna rola `writer`, kandydat: Bielik; few-shot ze stylu kanału |
+| Zmiany w YouTube psujące yt-dlp / transkrypcje | Abstrakcja kolektora, ścieżka API, czytelny komunikat w UI, łatwa aktualizacja |
+| Blokady Reddita / feedów | Kolektory opcjonalne, OAuth Reddit, cache, umiarkowane tempo |
+| Halucynacje w pomysłach/scenariuszach | Źródła wybierane z listy ID, sekcja „Do weryfikacji”, niska temperatura dla analiz |
+| Długi czas przebiegu na CPU | Prefilter bez LLM, budżety profilu, przebieg przyrostowy, wyniki pokazywane na bieżąco |
+| Prompt injection w treściach z internetu | Ograniczniki w promptach, brak narzędzi z efektami ubocznymi dla agentów |

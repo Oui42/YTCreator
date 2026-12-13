@@ -1,0 +1,134 @@
+# 05 — Interfejs użytkownika
+
+## Zasady UX (nadrzędne: przejrzystość, czytelność, łatwość)
+
+1. **Jedna główna akcja na ekran**, wyraźnie wyróżniona (np. „Odśwież analizę”, „Generuj scenariusz”).
+2. **Język ludzki, po polsku.** Bez „embedding”, „token”, „inference” w głównym UI — te tylko w Ustawieniach
+   zaawansowanych / trybie szczegółowym. Np. „Model pisze scenariusz… (sekcja 3 z 7)”.
+3. **Zawsze widać, co się dzieje:** pasek zadań w tle (postęp, szacowany czas, „Anuluj”), puste stany
+   z instrukcją, co zrobić („Brak pomysłów — kliknij Odśwież analizę, potrwa ok. 10 min”).
+4. **Każda informacja AI ma źródło** — linki/ikony źródeł przy streszczeniach, trendach i pomysłach.
+5. **Nic nie ginie:** autozapis, historia wersji, cofanie, potwierdzenia tylko dla akcji nieodwracalnych.
+6. **Spokojny wygląd:** dużo światła, czytelna typografia (16 px treść), ograniczona paleta, tryb jasny/ciemny
+   (domyślnie wg systemu — twórcy grafiki często pracują w ciemnym), ikony + podpisy (nie same ikony).
+7. **Klawiatura:** skróty dla najczęstszych akcji (`Ctrl+S` wersja, `Ctrl+Enter` generuj, `/` szukaj).
+8. **Dostępność:** kontrast WCAG AA, focus widoczny, działa przy 1366×768.
+
+## Układ
+
+```
+┌──────────────┬──────────────────────────────────────────────────────────────┐
+│ YTCreator    │  Nagłówek ekranu                    [Główna akcja]           │
+│              ├──────────────────────────────────────────────────────────────┤
+│ ◉ Pulpit     │                                                              │
+│ ○ Pomysły    │                      Treść ekranu                            │
+│ ○ Scenariusze│                                                              │
+│ ─────────    │                                                              │
+│ ○ Nowości    │                                                              │
+│ ○ Filmy      │                                                              │
+│ ○ Trendy     │                                                              │
+│ ○ Mój kanał  │                                                              │
+│ ─────────    │                                                              │
+│ ○ Ustawienia │                                                              │
+│              ├──────────────────────────────────────────────────────────────┤
+│ ● GPU: OK    │ ▸ Analiza w toku: Streszczanie filmów 12/30 · ~6 min  [Anuluj]│
+└──────────────┴──────────────────────────────────────────────────────────────┘
+```
+
+Kolejność menu odzwierciedla to, czego twórca potrzebuje najczęściej: najpierw **Pomysły** i **Scenariusze**,
+potem materiały źródłowe. Status sprzętu/modelu w rogu (zielony/żółty/czerwony + tooltip).
+
+## Ekrany
+
+### Pulpit
+- Powitanie + data ostatniej analizy + przycisk **Odśwież analizę**.
+- Karty: „Top 5 pomysłów na dziś”, „Rosnące trendy” (3 z mini-wykresem), „Wybijające się filmy” (3 miniatury),
+  „Najważniejsze nowości” (5), „Twoje ostatnie scenariusze”.
+- Każda karta prowadzi do pełnego ekranu.
+
+### Pomysły (najważniejszy ekran)
+- Lista kart, sortowanie: ocena / najnowsze; filtry: format, nakład pracy, status (nowe/zapisane/odrzucone).
+- Karta pomysłu:
+  ```
+  ┌───────────────────────────────────────────────────────────────┐
+  │ Blender 5.x: nowe narzędzie X w 10 minut          ★ 86/100    │
+  │ Tutorial · średni nakład · dla średniozaawansowanych          │
+  │ Dlaczego: 3 zagraniczne filmy z wybiciem ×4, temat rośnie...  │
+  │ Źródła: [▶ Film A] [📰 Artykuł B] [💬 Reddit C]  +2            │
+  │ ⚠ Podobny do Twojego filmu „…” (2025)                         │
+  │ [Generuj scenariusz]   [★ Zapisz]  [✕ Odrzuć]  [Więcej takich] │
+  └───────────────────────────────────────────────────────────────┘
+  ```
+- Rozwinięcie karty: pełne uzasadnienie, rozbicie oceny (aktualność, potencjał, dopasowanie, unikalność)
+  jako paski, lista źródeł ze streszczeniami.
+- „Odrzuć” → opcjonalny szybki powód (już było / nie moja tematyka / za trudne / nieciekawe).
+- Przycisk „+ Własny pomysł”.
+
+### Generowanie scenariusza (okno dialogowe)
+- Na górze przełącznik **Pełny tekst | Szczegółowy konspekt** (zapamiętuje ostatni wybór).
+- Pola z rozsądnymi wartościami domyślnymi (z profilu kanału): długość (3/5/**8**/10/15 min — domyślnie 8,
+  bo filmy kanału mają do 10 min), format, ton (jak na kanale / luźny / ekspercki), poziom odbiorcy
+  (domyślnie „początkujący i średni”), „Dodatkowe uwagi” (tekst).
+- Szacowany czas generowania wg benchmarku. **[Generuj]** → przejście do edytora, tekst pojawia się na żywo,
+  sekcja po sekcji, z przyciskiem „Zatrzymaj”.
+
+### Scenariusze
+- Lista: tytuł, pomysł źródłowy, status (szkic/gotowy/nagrany), data zmiany, wyszukiwarka.
+- **Edytor** (dwa panele, przełączane: Edycja | Podgląd | Obok siebie):
+  - lewy: CodeMirror 6 z podświetlaniem Markdown, spis sekcji (outline) do nawigacji,
+  - prawy: podgląd renderowany,
+  - pasek: Zapisz wersję · Historia · Eksport (.md / kopiuj) · licznik słów i **szacowany czas mówienia**,
+  - zaznaczenie tekstu → pływające menu AI: Przepisz · Skróć · Rozwiń · Potoczniej · Własne polecenie…
+    Wynik pokazany jako różnica (stary/nowy) z [Akceptuj] [Odrzuć] [Spróbuj ponownie],
+  - przy nagłówku sekcji: „Wygeneruj tę sekcję ponownie”,
+  - checklista „Do weryfikacji” klikalna,
+  - Historia: lista wersji (AI/użytkownik, data), podgląd, porównanie dwóch wersji, przywrócenie.
+- Autozapis szkicu co kilka sekund; ostrzeżenie przy zamykaniu, jeśli zapis się nie udał.
+- Później: tryb promptera (duża czcionka, przewijanie, tylko teksty „Mówię”).
+
+### Nowości
+- Lista z filtrami (okres: 24 h/7 dni/30 dni, tag, źródło, minimalna istotność).
+- Element: tytuł (PL tłumaczenie + oryginał w tooltipie), źródło, data, streszczenie, tagi, istotność, link.
+- Akcja: „Zrób z tego pomysł” (tworzy pomysł z tym źródłem, opcjonalnie od razu AI rozwija kąt).
+
+### Filmy (zagraniczne)
+- Siatka miniatur lub tabela; sortowanie: wybicie / najnowsze / wyświetlenia.
+- Plakietka „×4,2 wybicie”, wyświetlenia, wiek, kanał, długość.
+- Szczegóły: streszczenie PL, struktura, hook, dlaczego działa, link do YouTube (otwiera przeglądarkę),
+  akcje „Zrób z tego pomysł”, „Obserwuj ten kanał”.
+
+### Trendy
+- Lista trendów z kierunkiem (↑ ↗ → ↓), opisem, mini-wykresem aktywności, liczbą materiałów.
+- Szczegóły: wykres w czasie, powiązane materiały, „Pomysły z tego trendu”.
+
+### Mój kanał
+- Podsumowanie: liczba filmów, najlepsze formaty, mapa poruszonych tematów (chmura/lista), opis stylu.
+- Lista filmów z wynikami względem średniej kanału. Przycisk „Synchronizuj kanał”.
+
+### Ustawienia (zakładki)
+- **Kanał:** link, tematyka, podtematy, słowa kluczowe, ulubione formaty (z wagami), języki wyszukiwania,
+  typowa długość, odbiorcy, notatki o stylu; „Przeanalizuj kanał ponownie” (nowa propozycja do porównania).
+- **Źródła:** trzy sekcje — *Aktywne*, *Propozycje* (znalezione, czekają: [Włącz] [Ukryj]),
+  *Zablokowane*. Przy każdym: plakietka „znalezione automatycznie” / „dodane przez Ciebie”, język,
+  ocena + uzasadnienie, status ostatniego pobrania (✓/⚠). Przyciski: „Szukaj nowych źródeł teraz”,
+  „+ Dodaj ręcznie” (RSS, subreddit, fraza YouTube, kanał YouTube).
+- **AI i sprzęt:** wykryty sprzęt, profil (z opisem w prostych słowach: „Szybkość: średnia, Jakość: wysoka”),
+  modele per rola (zaawansowane), pobieranie modeli z postępem, test wydajności.
+- **Harmonogram:** automatyczna analiza (wył./codziennie o…), limit czasu przebiegu.
+- **YouTube API:** klucz (opcjonalny), zużycie limitu dziś.
+- **Dane:** lokalizacja, eksport/backup, czyszczenie cache.
+
+## Kreator pierwszego uruchomienia (4 kroki) — ten sam przy „+ Dodaj kanał”
+1. Witaj + link do Twojego kanału (można pominąć → krótki formularz zamiast analizy).
+2. „Tak widzimy Twój kanał”: aplikacja analizuje filmy (~1–3 min, postęp) i pokazuje propozycję profilu
+   jako czytelną kartę do poprawienia: tematyka, podtematy (tagi do kliknięcia/usunięcia), ulubione formaty
+   (przełączniki z suwakiem „jak często”, np. Tutoriale ●●●, Newsy ●●○, Porównania ●●○, + własny),
+   typowa długość, poziom widzów, języki wyszukiwania (np. 🇬🇧 🇩🇪 🇪🇸 🇯🇵 + dodaj), styl. [Zatwierdź].
+3. Sprzęt: „Wykryliśmy RTX 5070 12 GB — polecamy profil Średni GPU” + pobranie modeli (pasek postępu,
+   rozmiar w GB). Gdy Ollama nie działa/nie jest zainstalowana — jasna instrukcja z przyciskiem „Sprawdź ponownie”.
+4. Szukanie źródeł + pierwsza analiza: „Szukam kanałów i stron o Twojej tematyce… znaleziono 27”.
+   Można zostawić w tle i oglądać pierwsze wyniki, gdy się pojawiają.
+
+## Wiele kanałów
+- Na górze menu bocznego przełącznik profilu (awatar + nazwa kanału ▾) z pozycją „+ Dodaj kanał”.
+- Wszystkie ekrany pokazują dane tylko aktywnego profilu. Ustawienia AI/sprzętu są wspólne.

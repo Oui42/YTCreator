@@ -1,0 +1,245 @@
+# 03 — Agenci AI, pipeline i profile sprzętowe
+
+## Filozofia
+
+Lokalne modele 4–14B są dobre w **wąskich, dobrze opisanych zadaniach** z krótkim kontekstem i ustrukturyzowanym
+wyjściem, a słabe w długich, autonomicznych pętlach z narzędziami. Dlatego:
+
+- „Agent” = klasa z rolą modelu, szablonem promptu, schematem wejścia i wyjścia (Pydantic → JSON Schema dla
+  `format` w Ollamie), polityką ponowień i walidacją.
+- Orkiestracja jest w kodzie (`pipeline.py`), nie w LLM.
+- Długie teksty → map-reduce (streszczenia fragmentów, potem streszczenie streszczeń).
+- Każdy krok jest idempotentny i zapisuje wynik do bazy — przebieg można wznowić po przerwaniu.
+- Temperatura niska (0.1–0.3) dla analizy/JSON, wyższa (0.6–0.8) dla pomysłów i scenariuszy.
+
+## Role modeli
+
+Agenci nie wskazują konkretnego modelu, tylko **rolę**. Profil sprzętowy mapuje rolę → model.
+
+| Rola | Do czego | Wymagania |
+|---|---|---|
+| `fast` | streszczenia, tagowanie, ocena istotności, tłumaczenie tytułów | szybki, poprawny JSON, rozumie EN |
+| `main` | analiza trendów, pomysły, analiza kanału | rozumowanie, dobry polski |
+| `writer` | scenariusze, akcje edytora | najlepszy polski i styl, dłuższy kontekst |
+| `embed` | embeddingi do deduplikacji, klastrów, podobieństwa | wielojęzyczny (PL+EN) |
+| `asr` (opcj.) | transkrypcja audio, gdy brak napisów | faster-whisper, GPU jeśli jest |
+
+Na słabszym sprzęcie `main` i `writer` mogą być tym samym modelem (mniej przeładowań).
+
+## Agenci
+
+> **Stan implementacji (etap 1).** Poniżej opis docelowy; w kodzie (`backend/app/agents/`) działa uproszczona
+> wersja — różnice:
+> - **ProfileBuilder** (`channel.py`): jedno wywołanie `main` (lista do 50 filmów, opisy z RSS, transkrypcje
+>   3 najpopularniejszych); format każdego filmu klasyfikuje LLM, wagi formatów (1–3) liczy kod
+>   (udział × wyniki względem mediany); długość = mediana długości filmów.
+> - **SourceScout** (`discovery.py`): frazy — dla języka kanału słowa kluczowe, dla angielskiego `keywords_en`,
+>   dla pozostałych `fast`; 5 fraz × 20 wyników `ytsearch`; do 15 kandydatów na język (wg liczby trafień);
+>   RSS kandydata → aktywność (90 dni), mediana wyświetleń, embedding tytułów vs profil. Aktywne: do 8 na język
+>   i tylko przy dopasowaniu ≥ 50%; dalsze 6 jako propozycje. Uzasadnienie składa kod (bez LLM).
+>   Strony: katalog niszy dopasowany embeddingiem (> 0,35), kanał RSS weryfikowany/autodetekowany, 5 aktywnych
+>   + 5 propozycji. Reddit, HN i domeny z opisów filmów — etap 2.
+> - **Prefiltr** (`analyze.py`): tylko embedding vs profil (próg 0,38), budżet artykułów i filmów z profilu
+>   sprzętowego; filmy sortowane wg dopasowanie × outlier.
+> - **NewsScout / VideoScout**: oba na `fast`; transkrypcje dzielone po 9000 znaków (maks. 6 części, notatki
+>   `fast`), potem analiza filmu.
+> - **Ideator** (`ideas.py`): jedna partia 10 pomysłów z 30 materiałów (pół filmy, pół artykuły; trafność ≥ 55);
+>   pomysły bez poprawnego źródła odrzucane; duplikat własnego filmu ≥ 0,86, powtórka pomysłu z 60 dni ≥ 0,90;
+>   oceny `fit / trend / novelty / format / total`; „nowy format” zaznacza LLM (prompt prosi o ~2 na 10).
+> - **ScriptWriter** (`scripts.py`): konspekt `main` (JSON), sekcje `writer` strumieniowane przez SSE;
+>   do promptu trafiają źródła pomysłu i do 3 podobnych własnych filmów (linki w scenariuszu); wynik czyszczony
+>   w kodzie (`clean_section`). Szablon: nagłówek (tytuły, miniatury, warianty haczyka) → sekcje → opis, tagi,
+>   powiązane filmy, źródła.
+> - Jeszcze nie ma: TrendAnalyst, ChannelAnalyst (osobny), Editor (akcje w edytorze), partii pomysłów.
+
+### 0a. ProfileBuilder (`fast` + `main`) — przy dodaniu kanału i na żądanie
+- Wejście: ostatnie ~30–50 filmów kanału twórcy (tytuły, opisy, tagi, długości, statystyki, transkrypcje
+  kilku najpopularniejszych).
+- Wyjście (propozycja profilu do zatwierdzenia):
+  `{niche_pl, subtopics[], keywords[], channel_language, formats[{name, weight}], typical_length_min,
+  audience_level, style_notes, suggested_search_languages[]}`.
+- `formats` liczone częściowo bez LLM (klasyfikacja tytułów `fast` do listy formatów + udział i wyniki
+  względem średniej kanału); wagi = udział × skuteczność.
+- `suggested_search_languages`: angielski + 3 języki z największą liczbą treści w tej niszy (szacunek LLM,
+  zweryfikowany liczbą wyników wyszukiwania w etapie odkrywania); twórca może zmienić.
+- Kanał pusty/brak linku → tylko formularz, bez tego agenta.
+
+### 0b. SourceScout (`fast` + `embed`, głównie bez LLM) — odkrywanie źródeł
+Cel: twórca nie musi znać żadnych źródeł. Działa przy tworzeniu profilu i okresowo (np. co 7 dni).
+
+**Kanały YouTube:**
+1. Dla każdego języka wyszukiwania: frazy z `keywords`/`subtopics` przetłumaczone przez `fast`.
+2. Wyszukiwanie filmów (yt-dlp `ytsearch`, sortowanie po trafności i dacie) → zbiór kanałów kandydatów.
+3. Dla kandydata (bez LLM, metadane z RSS/yt-dlp): częstotliwość publikacji, ostatnia aktywność,
+   liczba subskrypcji, mediana wyświetleń, udział filmów pasujących tematycznie (podobieństwo embeddingów
+   tytułów do profilu), ile razy wypadł w różnych wyszukiwaniach.
+4. Ocena `source_score` = dopasowanie tematyczne × aktywność × zasięg (z logarytmem, żeby nie faworyzować
+   tylko gigantów — mniejsze kanały z wybiciami są cenne) × powtarzalność.
+5. Top-K (np. 10 na język) → włączone automatycznie; kolejne → „propozycje”. `fast` pisze 1-zdaniowe
+   uzasadnienie po polsku.
+
+**Strony i społeczności:**
+- Domeny najczęściej linkowane w opisach dobrze ocenionych filmów i we wpisach z Reddita/HN
+  → autodetekcja RSS (`<link rel="alternate" type="application/rss+xml">`, typowe ścieżki `/feed`, `/rss`).
+- Subreddity: wyszukiwarka subredditów Reddita po słowach kluczowych + liczba członków i aktywność.
+- Katalog startowy niszy (jeśli pasuje do profilu) jako dodatkowi kandydaci — przechodzą tę samą ocenę.
+
+**Utrzymanie:** źródło bez publikacji > 90 dni → wyłączone; źródło, którego materiały mają stale niską
+`relevance` → obniżona ocena i ewentualne wyłączenie (z informacją w UI); źródła zablokowane przez twórcę
+nigdy nie wracają.
+
+### 1. NewsScout (`fast`)
+- Wejście: nowe `item` typu article/post (tytuł, tekst przycięty do N tokenów, źródło).
+- Wyjście: `{summary_pl, tags[], relevance:0-100, key_points[], is_news:boolean, entities[]}`.
+- Przed LLM: tani filtr słów kluczowych + embedding-similarity do profilu kanału — materiały wyraźnie spoza
+  tematyki odrzucamy bez LLM (oszczędność czasu na CPU).
+
+### 2. VideoScout (`fast` → `main`)
+- Wejście: film zagraniczny (metadane + transkrypcja, jeśli jest).
+- Kroki: oblicz `outlier_score` (bez LLM) → dla top-N filmów pobierz transkrypcję → streszczenie map-reduce
+  → analiza: `{summary_pl, format, hook, structure[], value_proposition, why_it_works, tags[], relevance}`.
+- Liczba analizowanych transkrypcji ograniczona profilem (`max_transcripts_per_run`).
+
+### 3. TrendAnalyst (`embed` + `main`)
+- Klastrowanie embeddingów materiałów z ostatnich X dni (HDBSCAN lub agglomerative; bez LLM).
+- Dla każdego klastra: dynamika (liczba materiałów i zaangażowanie dziś vs poprzednie okna).
+- LLM tylko nazywa i opisuje klaster: `{label_pl, description_pl, why_now}` na podstawie tytułów/streszczeń.
+
+### 4. ChannelAnalyst (`embed` + `main`)
+- Wejście: filmy z kanału użytkownika (tytuły, opisy, statystyki, transkrypcje).
+- Wyjście (`channel_insight`): poruszone tematy, najlepsze formaty (względem średniej kanału),
+  podsumowanie stylu (sposób zwracania się do widza, długość zdań, typowe zwroty, humor, struktura intro).
+- Style summary + 1–2 krótkie fragmenty transkrypcji jako przykłady stylu do promptu scenarzysty (few-shot).
+
+### 5. Ideator (`main`)
+- Wejście (kompaktowe, mieści się w kontekście profilu): profil kanału, `channel_insight`, top trendy,
+  top nowości, top wybicia filmowe, ostatnio odrzucone pomysły (z powodami), już zapisane pomysły,
+  **preferowane formaty z wagami** (ok. 80% pomysłów w ulubionych formatach twórcy, ok. 20% „spróbuj czegoś
+  nowego” — oznaczone w UI).
+- Wyjście: lista `{title, angle, audience, format, effort, rationale, source_refs[]}` — `source_refs` to ID
+  materiałów z wejścia (model wybiera z listy, nie wymyśla linków).
+- Post-processing w kodzie: walidacja `source_refs`, podobieństwo do `own_video` i istniejących pomysłów
+  (embeddingi) → ostrzeżenie/odfiltrowanie duplikatów, wyliczenie ocen:
+  - `freshness` — wiek źródeł,
+  - `potential` — outlier score / dynamika trendu,
+  - `fit` — podobieństwo do profilu i najlepszych formatów kanału,
+  - `uniqueness` — 1 − max podobieństwo do własnych filmów,
+  - `total` — ważona suma (wagi w ustawieniach; później korygowane odrzuceniami).
+- Generuje 2–3 partie po kilka pomysłów zamiast jednej długiej listy (małe modele lepiej trzymają jakość).
+
+### 6. ScriptWriter (`writer`) — tylko na żądanie
+- Wejście: pomysł + streszczenia jego źródeł + opcje (długość, format, ton, poziom) + styl kanału.
+- Generowanie dwuetapowe:
+  1. **Konspekt** (JSON): tytuły do wyboru, hook, sekcje z celami i szacowanym czasem.
+  2. **Sekcje** — każda generowana osobno (stream do UI), z konspektem i poprzednią sekcją w kontekście.
+     Dzięki temu długi scenariusz mieści się w małym kontekście.
+- Na końcu: opis filmu, tagi, propozycje miniatury, lista źródeł, sekcja „Do weryfikacji” (twierdzenia
+  faktograficzne, wersje programów, liczby).
+- Długość tekstu do przeczytania: ~130–150 słów/min mowy → cel słów wyliczany z długości filmu.
+  Domyślna długość dla tego kanału: ~8 min (filmy użytkownika mają zwykle do 10 min).
+- **Tryb (przełącznik w UI):**
+  - `full` — pełny tekst „Mówię:” do przeczytania + „Na ekranie:”,
+  - `outline` — szczegółowy konspekt: punkty do omówienia, kroki w programie, kluczowe zdania (hook, CTA)
+    w całości; reszta mówiona własnymi słowami. Krótszy i szybszy do wygenerowania.
+  Tryb zapisywany w `script.options`; zmiana trybu istniejącego scenariusza = regeneracja do nowej wersji.
+
+### 7. Editor (`writer`) — akcje w edytorze
+- Wejście: zaznaczony fragment + otaczający kontekst + akcja (przepisz/skróć/rozwiń/potoczniej/
+  regeneruj sekcję) + opcjonalna instrukcja użytkownika.
+- Wyjście: nowy fragment (stream), pokazywany jako propozycja do akceptacji/odrzucenia.
+
+## Szablon scenariusza (wyjście ScriptWriter)
+
+```markdown
+# {Tytuł roboczy}
+
+> **Format:** tutorial · **Długość:** ~12 min · **Odbiorca:** średniozaawansowany · **Wygenerowano:** 2026-12-13 (model)
+
+## Propozycje tytułów
+1. …
+2. …
+
+## Hook (0:00–0:30)
+**Mówię:** …
+**Na ekranie:** …
+
+## 1. {Sekcja} (~2 min)
+**Mówię:** …
+**Na ekranie:** kroki w programie / B-roll / zrzut
+
+…
+
+## Zakończenie i CTA
+
+## Miniatura — propozycje
+## Opis filmu
+## Tagi
+## Źródła
+## Do weryfikacji
+- [ ] …
+```
+
+## Profile sprzętowe
+
+Wykrywanie (`core/hardware.py`): RAM (`psutil`), CPU (rdzenie), GPU NVIDIA (`nvidia-smi` / NVML: nazwa, VRAM),
+AMD/Intel (Windows: WMI — uwaga, `AdapterRAM` bywa zawyżony/zaniżony; preferować informacje z Ollamy
+`/api/ps` i logów), Apple Silicon (pamięć zunifikowana). iGPU ignorujemy przy wyborze profilu.
+Użytkownik zawsze może ręcznie zmienić profil i model dla każdej roli.
+
+| Profil | Warunek (orientacyjnie) | Klasa modeli `main`/`writer` | `fast` | Kontekst | Równoległość LLM | Transkrypcje/przebieg |
+|---|---|---|---|---|---|---|
+| **Minimalny (CPU)** | brak GPU, 8–16 GB RAM | 3–4B Q4 | 1–2B Q4 | 4k | 1 | 5 |
+| **Podstawowy** | GPU 6–8 GB lub CPU + 32 GB RAM | 7–9B Q4 | 3–4B Q4 | 8k | 1 | 15 |
+| **Średni GPU** | GPU 10–12 GB | 12–14B Q4 | 4B Q4 | 8–16k | 1 (2 dla `fast`) | 30 |
+| **Mocny GPU** | GPU 16–24 GB | 24–32B Q4 | 7–8B Q4 | 16–32k | 2 | 60 |
+| **Entuzjasta** | GPU 32 GB+ / multi-GPU / Mac 64 GB+ | 32B+ / MoE | 8B | 32k+ | 2–4 | 100 |
+
+Reguła kontrolna: rozmiar modelu (GB) + KV cache dla wybranego kontekstu ≤ ~90% VRAM. Jeśli model się nie mieści,
+Ollama rozleje go na CPU — działa, ale wolno; UI ma to pokazywać („model częściowo na CPU — wolniej”).
+Benchmark startowy (opcjonalny, ~1 min): zmierz tokeny/s dla `fast` i `main`, zapisz, użyj do szacowania
+czasu przebiegu i ewentualnej sugestii zmiany profilu.
+
+**Maszyna użytkownika (RTX 5070 12 GB, 31 GB RAM) → „Średni GPU”.**
+
+### Kandydaci na modele (do weryfikacji przy implementacji!)
+
+Rynek modeli zmienia się co kilka miesięcy — katalog w `llm/models.py` ma być łatwy do aktualizacji, a przed
+implementacją trzeba sprawdzić aktualną bibliotekę Ollamy i porównać jakość **języka polskiego**
+(krótki własny test: streszczenie EN→PL i fragment scenariusza, ocena ręczna). Rodziny, od których warto zacząć:
+Qwen (3.x), Gemma (3.x), Llama, Mistral/Ministral, Bielik (polski model — sprawdzić dostępność w Ollamie/GGUF;
+potencjalnie najlepszy jako `writer` dla PL). Embeddingi wielojęzyczne: `bge-m3`, `nomic-embed-text` (v2 multilingual),
+`multilingual-e5`. Modele „thinking” wyłączać/ograniczać tryb rozumowania dla zadań `fast` (koszt czasu).
+
+Każde wywołanie LLM loguje: rolę, model, liczbę tokenów we/wy, czas, tokeny/s — widoczne w panelu zadań
+(w trybie szczegółowym) i przydatne do strojenia profili.
+
+## Pipeline przebiegu (kolejność)
+
+```
+0. discover_sources   (io+fast) SourceScout — przy pierwszym przebiegu profilu i co ~7 dni
+1. collect            (io)   wszystkie włączone źródła → item (nowe, deduplikacja hash)
+2. prefilter          (cpu)  słowa kluczowe + embedding vs profil → odrzucenie oczywistego szumu
+3. video_metrics      (cpu)  outlier_score; wybór top-N do transkrypcji
+4. transcripts        (io)   napisy (yt-dlp / youtube-transcript-api); brak → opcjonalnie ASR
+5. analyze_items      (fast) NewsScout + streszczenia transkrypcji (map)
+6. analyze_videos     (main) VideoScout (reduce + analiza)
+7. embed              (embed) wszystkie nowe item_analysis
+8. trends             (cpu+main) klastry, dynamika, nazwy
+9. channel_refresh    (main) jeśli kanał zmienił się od ostatniego razu
+10. ideate            (main) Ideator + scoring + deduplikacja
+```
+
+W etapie 1 (`agents/run.py`): odkrywanie źródeł (tylko gdy profil nie ma aktywnych) → zbieranie → prefiltr →
+szczegóły i transkrypcje wybranych filmów → NewsScout → VideoScout → Ideator. Kroki 8–9 — później.
+
+Grupowanie po rolach minimalizuje przeładowania modeli. Każdy krok raportuje postęp (`x/y`) do `job`.
+Kroki 5–6 mają twardy budżet (liczba elementów) z profilu, reszta czeka na kolejny przebieg.
+
+## Wersjonowanie promptów i jakość
+
+- Prompty w `agents/prompts/<nazwa>.md` z nagłówkiem `{# version: N #}`; `prompt_version` zapisywany przy
+  wynikach. Plik: część systemowa, linia `===USER===`, część użytkownika; wspólne zasady w `_common.md`.
+- Treść z internetu zawsze przez `untrusted()` (znaczniki `<<< >>>`, przycięcie) — model ma jej nie wykonywać.
+- Zestaw „złotych” przykładów (`tests/fixtures/eval/`) do ręcznej/półautomatycznej oceny po zmianie promptu
+  lub modelu (np. czy JSON się waliduje, czy streszczenie jest po polsku, czy pomysły mają źródła).
+- Na błąd walidacji JSON: 1 ponowienie z komunikatem błędu, potem oznaczenie elementu jako `error`.

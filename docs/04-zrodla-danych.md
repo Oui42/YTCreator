@@ -1,0 +1,82 @@
+# 04 — Źródła danych
+
+Każdy kolektor implementuje `async def collect(source: Source, since: datetime) -> list[RawItem]`,
+ma własny limit zapytań, cache HTTP (ETag/Last-Modified), timeout i ponowienia z backoffem.
+Błąd kolektora zapisuje się w `source.last_error` i nie przerywa przebiegu.
+Wszystkie żądania wysyłają neutralny `User-Agent` aplikacji (bez danych użytkownika).
+
+## YouTube
+
+Dwie ścieżki — aplikacja ma działać także **bez klucza API**.
+
+| Potrzeba | Z kluczem (YouTube Data API v3) | Bez klucza |
+|---|---|---|
+| Wyszukiwanie po frazie | `search.list` (**100 jednostek** za wywołanie!) | `yt-dlp "ytsearch20:fraza"` (flat: tytuł, kanał, wyświetlenia — **bez dat**; `ytsearchdate` nie działa) |
+| Nowe filmy obserwowanych kanałów | `playlistItems.list` na playliście „uploads” (1 jedn.) | RSS: `https://www.youtube.com/feeds/videos.xml?channel_id=…` (ostatnie 15 filmów, darmowe) |
+| Statystyki filmów | `videos.list` do 50 ID naraz (1 jedn.) | `yt-dlp --dump-json` (wolniej) |
+| Średnie kanału (do outlier score) | `channels.list` + ostatnie uploady | yt-dlp na liście uploadów |
+| Kanał użytkownika | jak wyżej | jak wyżej |
+| Transkrypcje | API nie daje cudzych napisów | `youtube-transcript-api` lub `yt-dlp --write-auto-subs --skip-download` |
+
+**Stan etapu 1 (bez klucza):** RSS kanału jest głównym źródłem (data, wyświetlenia, opis, miniatura —
+ok. 0,3 s/kanał). yt-dlp służy do: rozpoznania kanału z linku, listy filmów kanału twórcy
+(`/channel/<id>/videos`, flat, ~1 s), wyszukiwania (~1,3 s) i szczegółów wybranych filmów (~1,3 s/film:
+długość, polubienia, komentarze, pełny opis). Transkrypcje: `youtube-transcript-api` 1.x (`list` + `fetch`),
+preferowany język filmu, potem ręczne napisy, potem automatyczne. Outlier: `views / (mediana RSS kanału ×
+min(1, √(wiek_dni/14)))`. Na maszynach z inspekcją TLS potrzebny `truststore` (wstrzykiwany przy starcie).
+
+- Dzienny limit API: domyślnie 10 000 jednostek → budżetować: wyszukiwania (drogie) ograniczyć do kilkunastu fraz
+  dziennie, resztę robić przez RSS + `videos.list`. Licznik zużycia w ustawieniach.
+- `outlier_score ≈ views / mediana_views_ostatnich_N_filmów_kanału`, skorygowane o wiek filmu
+  (wyświetlenia/dzień w pierwszych dniach). Filmy < 24 h traktować ostrożnie.
+- Brak napisów → opcjonalny ASR (faster-whisper) na audio pobranym przez yt-dlp — tylko dla top filmów,
+  tylko gdy profil na to pozwala (GPU), plik audio kasowany po transkrypcji.
+- yt-dlp aktualizuje się często (YouTube zmienia stronę) — przypinać wersję, ale mieć w UI informację,
+  gdy kolektor zaczyna zwracać błędy („zaktualizuj yt-dlp”).
+- Szanować ToS: tylko dane publiczne, umiarkowane tempo, bez pobierania wideo (audio wyłącznie do lokalnej
+  transkrypcji, opcjonalnie, z wyłącznikiem). Transkrypcje służą do analizy, scenariusze nie mogą kopiować
+  cudzych tekstów — prompt pisarza wymaga własnych sformułowań.
+
+## Odkrywanie źródeł (domyślna ścieżka)
+
+Twórcy zwykle nie mają listy źródeł — aplikacja znajduje je sama (agent SourceScout, `03-agenci-ai.md`).
+Odkrywanie korzysta z tych samych kolektorów (yt-dlp search, YouTube RSS, Reddit, autodetekcja RSS na
+stronach) i tych samych limitów. Wyszukiwania wykonywane są w każdym języku z `search_languages` profilu
+(dla profilu testowego: en, de, es, ja), frazy tłumaczone przez `fast` i zapisywane do edycji.
+Japoński: słowa kluczowe i tytuły w CJK — embeddingi muszą być wielojęzyczne (bge-m3 radzi sobie z JA).
+
+## Katalog startowy: grafika komputerowa (tylko podpowiedź dla odkrywania)
+
+Poniższe źródła to kandydaci dla profili o tematyce graficznej — przechodzą normalną ocenę SourceScout.
+Dla profilu testowego (Blender/3D, Photoshop/2D, AI w grafice) najwyżej oceniane powinny być źródła z tych
+obszarów; silniki gier, Houdini, Maya, Substance, VFX — niżej.
+
+RSS/Atom (adresy feedów zweryfikować przy implementacji — mogły się zmienić):
+- **Blender:** blender.org (news, developer blog `code.blender.org`), BlenderNation
+- **Branża CG/VFX/gamedev:** 80 Level, CG Channel, CGSociety/CG Spectrum blogi, befores & afters, fxguide
+- **Producenci:** Adobe Blog (Creative Cloud), Unreal Engine blog, Unity blog, Maxon (Cinema 4D/ZBrush/Redshift),
+  SideFX (Houdini), Autodesk (Maya/3ds Max), Foundry (Nuke, Mari), Adobe Substance 3D, Epic/Quixel, Affinity
+- **AI w grafice:** blogi Stability AI, Black Forest Labs, Runway; Hugging Face blog (filtrowany słowami kluczowymi)
+- **Polskie:** do uzupełnienia z użytkownikiem (otwarte pytanie)
+
+Reddit (JSON bez logowania, `https://www.reddit.com/r/<sub>/top.json?t=week`, max ~1 żądanie/2 s; jeśli
+Reddit zablokuje dostęp anonimowy → OAuth „script app” opcjonalnie w ustawieniach):
+`r/blender`, `r/computergraphics`, `r/3Dmodeling`, `r/photoshop`, `r/StableDiffusion`,
+`r/GraphicDesign`, `r/comfyui`, `r/DigitalPainting`, `r/vfx`, `r/Substance3D`, `r/unrealengine`,
+`r/Houdini`, `r/Maya`, `r/ZBrush`. Dodatkowo subreddity znalezione wyszukiwarką Reddita po słowach kluczowych.
+
+Hacker News (Algolia API, `hn.algolia.com/api/v1/search_by_date?query=…`) — filtr słów kluczowych
+(rendering, Blender, Gaussian splatting, shader, GPU…).
+
+Opcjonalnie / później:
+- **Google Trends** — brak oficjalnego darmowego API; biblioteki nieoficjalne są niestabilne → tylko jako
+  opcjonalny, wyłączany kolektor, jego błędy nie mogą psuć przebiegu.
+- **ArtStation / Behance** — trendy wizualne (tylko jeśli jest legalny feed/API).
+- **GitHub trending / releases** — nowe narzędzia open source (np. releases Blendera, dodatków).
+- **arXiv (cs.GR)** — nowe techniki (Gaussian splatting, NeRF, neural rendering) — dobre na „co nadchodzi”.
+
+## Przetwarzanie tekstu
+
+- Ekstrakcja treści artykułu: `trafilatura` (jeśli feed ma tylko zajawkę), z limitem długości.
+- Wykrywanie języka: `lingua`/`fasttext` lub prosty heurystyczny — tylko by wiedzieć, czy tłumaczyć.
+- Normalizacja URL (usuwanie `utm_*`), hash do deduplikacji.
