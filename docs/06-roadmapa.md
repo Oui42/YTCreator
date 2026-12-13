@@ -91,6 +91,112 @@ Zakres ustalony z użytkownikiem 2026-12-13.
 - [x] Aktualizacje programu: sprawdzanie najnowszego wydania na GitHubie (na kliknięcie), pobranie instalatora
       z postępem i uruchomienie go (`services/app_update.py`, Ustawienia → Aplikacja)
 
+### Etap 6 — Przebitki i grafiki wzorowane na filmach kanału (plan, 2026-12-13)
+Prośba użytkownika z 2026-12-13: film składany przez program ma wyglądać jak dotychczasowe filmy kanału —
+„gadająca głowa” przeplatana przebitkami z innych źródeł (zrzuty stron z informacją, wycinki artykułów,
+infografiki, fragmenty programów), zawsze dotyczącymi **aktualnie omawianego fragmentu**, różnorodnie i ciekawie.
+Działa już z obecnym wstępnym montażem (twórca nagrywa się sam); Etap 7 (lektor, avatar) tylko z niego korzysta.
+**Nic jeszcze nie zaimplementowano** — to plan do akceptacji.
+
+Zasady etapu:
+- Wzorzec to filmy twórcy, nie szablon z programu: proporcje rodzajów ujęć, długość przebitek, odstępy między
+  nimi i tempo początku liczone z kanału (jak styl montażu), z możliwością ręcznej korekty.
+- Każda przebitka ma źródło z materiałów tego scenariusza (zasada nr 5). Liczby bez źródła → „do weryfikacji”
+  na liście ujęć, nigdy wymyślona wartość na grafice.
+- Wynik to pliki w folderze projektu + ścieżka V2 w XML dla Premiere — wszystko do poprawienia, nic nie jest
+  wypalane w obraz.
+- Bez nowych ciężkich modeli: rysowanie bez AI (jak miniatury), zrzuty przez WebView2, które program już ma;
+  model wizyjny tylko do analizy stylu i z zapasową ścieżką bez niego (CPU).
+
+Kroki:
+- [ ] **6a. Styl wizualny kanału.** Rozszerzenie analizy stylu montażu: dla każdego ujęcia (cięcia już są
+      wykrywane) jedna klatka kluczowa → rodzaj ujęcia: gadająca głowa, nagranie ekranu/programu, zrzut strony lub
+      artykułu, grafika/plansza, zdjęcie/ilustracja, inne. Klasyfikacja małym modelem wizyjnym w Ollamie (rodzina
+      Qwen-VL / Gemma 3 z obrazem — wybór przy implementacji, przez profil sprzętowy), bez modelu — heurystyki
+      (wykrywanie twarzy, gęstość krawędzi i tekstu, ruch). Wynik w `editing_style.visual`: udział rodzajów,
+      typowa długość każdego, jak długo trwa „głowa” przed przebitką, typowe sekwencje (np. głowa → zrzut → głowa),
+      czy przebitki są na pełny ekran czy jako okienko (obraz w obrazie). Pokazane na „Mój kanał” → Styl montażu.
+- [ ] **6b. Materiały do omawianego fragmentu.** Dla każdej sekcji i wskazówki „[EKRAN]” scenariusza program zbiera
+      kandydatów: źródła sekcji (przypisy [n]), materiały z analizy pasujące tematem (embeddingi treści sekcji vs
+      streszczenia), oficjalne strony i listy zmian produktów, nagrania ekranu twórcy, obrazy z generatora.
+      Kandydat zawsze ma link i powód dopasowania.
+- [ ] **6c. Plan przebitek.** Na osi czasu wstępnego montażu program rozmieszcza przebitki tak, by odtworzyć styl
+      z 6a (gęstość, długości, sekwencje, szybszy początek) i pilnować różnorodności: nie ten sam rodzaj dwa razy
+      z rzędu, rotacja rodzajów, przebitka zawsze w obrębie zdania, którego dotyczy (czasy słów z rozpoznawania
+      mowy; bez niego — przybliżenie). LLM tylko wybiera rodzaj i wypełnia opis elementu (schemat Pydantic),
+      reguły rozmieszczenia są deterministyczne. Ekran „Montaż” → „Przebitki”: lista z miniaturami, zamiana
+      kandydata, usunięcie, przesunięcie, „wygeneruj ponownie” dla jednej pozycji.
+- [ ] **6d. Infografiki i plansze.** Renderer w kolorach kanału (palety z miniatur, z możliwością własnych):
+      duża liczba, porównanie A vs B, lista kroków, wykres słupkowy/kołowy, oś czasu, cytat, podpis osoby/programu,
+      plansza sekcji. PNG z przezroczystością 1920×1080; później krótka animacja wejścia/wyjścia (wideo z kanałem
+      alfa).
+- [ ] **6e. Zrzuty stron i wycinki artykułów.** Strona źródła otwierana w ukrytym oknie WebView2 → zrzut, kadr
+      na nagłówek albo zdanie (szukane w tekście strony), zaznaczenie „markerem”, opcjonalny styl wycinka z cieniem,
+      pasek z nazwą i adresem strony. Banery cookies: próba zamknięcia „odrzuć”, inaczej pozycja trafia na listę
+      „do zrobienia ręcznie” (tak samo płatne artykuły i blokady). Krótki fragment z podanym źródłem (prawo cytatu).
+- [ ] **6f. Nagrania ekranu twórcy.** Ze wskazówek o programach (Blender, Photoshop…) lista nagrań do zrobienia
+      z nazwami plików i opisem; po nagraniu twórca wskazuje folder, program dopasowuje pliki po nazwie i długości,
+      przycina do długości przebitki.
+- [ ] **6g. Złożenie w Premiere.** V1 nagranie twórcy, V2 przebitki (pełny ekran albo okienko wg stylu kanału),
+      powolny najazd/przesuw na zrzutach i grafikach (efekt Basic Motion w XML), znaczniki ze źródłami; lista
+      ujęć z linkami do źródeł (do opisu filmu). Panel Premiere pokazuje przebitki i pozwala podmienić element.
+- [ ] (dodatek) **6h. Przebitki z Blendera.** Blender sterowany skryptem Pythona bez okna renderuje proste ujęcia
+      (obrót modelu, porównanie materiałów/oświetlenia) na podstawie opisu ze scenariusza — tylko gdy Blender jest
+      zainstalowany; osobne, ambitniejsze zadanie.
+
+Czego program celowo nie robi: nie pobiera fragmentów cudzych filmów z YouTube (regulamin YouTube, roszczenia
+praw autorskich) — zamiast tego oficjalne materiały prasowe, strony produktów i nagrania twórcy.
+
+Otwarte przed startem: który model wizyjny daje sensowną klasyfikację na 12 GB i na CPU; czy WebView2 w
+programie pozwala robić zrzuty w tle bez pokazywania okna; jak twórca chce oznaczać źródła na ekranie.
+
+### Etap 7 — Film z AI: lektor, avatar, złożenie (plan, rozpoznanie 2026-12-13)
+Pomysł użytkownika z 2026-12-13: film na podstawie scenariusza, z głosem opartym na dotychczasowych filmach
+i wirtualnym avatarem prowadzącego, całkowicie lokalnie. **Nic jeszcze nie zaimplementowano** — to plan do akceptacji.
+
+Zasady etapu:
+- Wszystko to opcjonalne dodatki pobierane na żądanie (jak generator obrazów): osobny Python w
+  `<dane>/runtime/<dodatek>`, osobny proces, wcześniej zwolnienie modeli Ollamy z karty, postęp i anulowanie.
+- Klonujemy **wyłącznie głos i twarz twórcy, który używa programu** — patrz „Zgoda” niżej.
+- Wynik oddajemy jako oś czasu do Premiere (XML jak przy wstępnym montażu) + pliki audio/wideo, a nie tylko
+  gotowy MP4 — film dalej należy do twórcy i da się go poprawić.
+
+Kroki (każdy działa samodzielnie; można się zatrzymać na dowolnym):
+- [ ] **7a. Zgoda i próbka głosu.** Twórca nagrywa mikrofonem krótką próbkę z czytanym na głos zdaniem
+      potwierdzającym zgodę (tekst losowy, wyświetlany przez program); program sprawdza rozpoznawaniem mowy, że
+      zdanie zostało przeczytane. Próbka wzorcowa: z tego nagrania albo z własnych filmów kanału, ale tylko po
+      porównaniu barwy głosu z nagraniem zgody (embedding mówcy). Bez zgody funkcje 7b–7d są niedostępne.
+- [ ] **7b. Lektor (klon głosu).** Scenariusz → tekst do czytania (bez „[EKRAN]”, źródeł, numerów przypisów;
+      liczby, skróty i nazwy programów rozpisane po polsku; słownik wymowy edytowalny przez twórcę) → mowa sekcja
+      po sekcji, pauzy wg stylu montażu → plik WAV + napisy SRT. Test jakości polszczyzny na stałym zestawie zdań
+      (jak test modeli tekstowych) przed wyborem modelu domyślnego.
+- [ ] **7c. Avatar z prawdziwego nagrania (synchronizacja ust).** Twórca wskazuje kilka minut swojego
+      spokojnego materiału „gadającej głowy” (z kanału albo nagrany raz); model podmienia tylko okolice ust pod
+      nowy dźwięk, reszta (twarz, światło, tło) jest prawdziwa. Przetwarzanie fragmentami z postępem; podgląd 10 s
+      przed całością.
+- [ ] **7d. Złożenie.** Oś czasu Premiere: V1 avatar (albo samo nagranie ekranu), A1 lektor, V2 przebitki z Etapu 6
+      (plan przebitek wg stylu kanału). Przypomnienie o
+      oznaczeniu treści w YouTube Studio, gdy film zawiera realistyczny avatar.
+- [ ] (później, ryzykowne) **7e. Avatar generowany od zera** (ruch głowy i ciała z jednego zdjęcia) — dopiero gdy
+      będzie model działający sensownie na 12 GB.
+
+Kandydaci na modele (stan rozpoznania 2026-12-13 — przed implementacją sprawdzić ponownie kartę modelu i licencję):
+
+| Zadanie | Model | Polski | Licencja | VRAM / uwagi |
+|---|---|---|---|---|
+| Klon głosu | **Chatterbox Multilingual** (Resemble AI, 500M) | tak (23 języki) | MIT | ~3,5 GB samo TTS (dane NVIDII); klon z ~10 s próbki — **główny kandydat** |
+| Klon głosu | XTTS-v2 (Coqui) | tak | CPML — **tylko niekomercyjnie** | odpada dla twórców zarabiających na kanale |
+| Klon głosu | Qwen3-TTS | **nie** (10 języków bez polskiego; społecznościowa wersja PL ma zgłoszone problemy) | Apache 2.0 | do obserwowania |
+| Klon głosu | ZONOS3-Mini, Audio8-TTS | podobno tak — niepotwierdzone | Apache 2.0 (wg list) | do sprawdzenia w teście PL |
+| Klon głosu | Fish Speech | tak | licencje Fish Audio (społecznościowa/badawcza) | raczej odpada |
+| Usta (wideo→wideo) | **MuseTalk 1.5** | niezależny od języka | kod MIT, wagi do użytku komercyjnego (wg opisów) | ~8 GB, szybki — **główny kandydat** |
+| Usta (wideo→wideo) | LatentSync 1.5 / 1.6 (ByteDance) | niezależny | sprzeczne informacje (Apache 2.0 vs OpenRAIL++) — sprawdzić | 1.5 ~8 GB; 1.6 ~18 GB (za dużo na 12 GB) |
+| Usta | Wav2Lip, SadTalker | — | Wav2Lip niekomercyjny | przestarzałe |
+| Avatar od zera | InfiniteTalk (MeiGen, na Wan) | niezależny | Apache 2.0 (wg kopii na HF) | oficjalnie tryby niskiej pamięci; brak potwierdzenia dla 12 GB, bardzo wolny |
+
+Otwarte przed startem: odsłuch polskiej próbki Chatterboxa na głosie twórcy (decyzja „czy to brzmi jak ja”);
+czy twórca ma kilka minut statycznego materiału do ust; jak długo ma trwać przetwarzanie 8-minutowego filmu.
+
 ## Dziennik decyzji
 
 | Data | Decyzja | Powód |
@@ -149,6 +255,12 @@ Zakres ustalony z użytkownikiem 2026-12-13.
 | 2026-12-13 | Wstępny montaż zawsze działa bez rozpoznawania mowy (tylko cisza, znaczniki ≈ wg położenia w tekście); z rozpoznawaniem — powtórki (fraza powtórzona albo te same dwa słowa po krótkiej przerwie; zostaje ostatnie podejście) i dokładne znaczniki przez dopasowanie słów do scenariusza | Ścieżka CPU-only bez dodatkowych modeli; rozpoznawanie mowy to już istniejący, opcjonalny dodatek |
 | 2026-12-13 | Najdłuższa pozostawiona pauza = 75. percentyl pauz w filmach twórcy (0,25–0,9 s) | Montaż ma brzmieć jak dotychczasowe filmy kanału, a nie jak „szarpany” jump cut |
 | 2026-12-13 | Aktualizacje programu tylko na kliknięcie, z publicznej listy wydań GitHuba; instalator tylko z hostów GitHuba, o nazwie `YTCreator-<wersja>-setup.exe` i zgodnym rozmiarze | Prywatność (brak automatycznych połączeń) i ochrona przed podmienionym plikiem |
+| 2026-12-13 | Nowy Etap 6 (przebitki i grafiki wg stylu kanału) przed lektorem i avatarem; dotychczasowy Etap 6 → Etap 7 | Przebitki nie zależą od avatara, działają z obecnym wstępnym montażem i dają pożytek od razu |
+| 2026-12-13 | Etap 6 (plan): rodzaje i proporcje przebitek liczone z filmów twórcy (klatki kluczowe ujęć, model wizyjny z zapasem heurystycznym), rozmieszczenie regułami, LLM tylko wybiera rodzaj i wypełnia opis | Film ma przypominać kanał, nie szablon; małe modele nie powinny same układać osi czasu (zasada „pipeline, nie wolni agenci”) |
+| 2026-12-13 | Etap 6 (plan): bez fragmentów cudzych filmów z YouTube; zrzuty stron tylko z krótkim fragmentem i podanym źródłem | Regulamin YouTube i prawa autorskie; prawo cytatu wymaga źródła i celu (komentarz) |
+| 2026-12-13 | Etap 7 (plan): avatar przez synchronizację ust na prawdziwym nagraniu twórcy, nie generowanie postaci od zera | Mieści się w 12 GB i wygląda naturalnie; modele „od zera” są na tym sprzęcie bardzo wolne i niepewne |
+| 2026-12-13 | Etap 7 (plan): klonowanie głosu/twarzy tylko po nagraniu zgody i porównaniu głosu z próbką | Program przyjmuje link do dowolnego kanału — bez tego dałoby się klonować cudze głosy (deepfake) |
+| 2026-12-13 | Etap 7 (plan): tylko modele z licencją pozwalającą na użytek komercyjny (XTTS-v2 odpada) | Twórcy zarabiają na kanałach; licencja niekomercyjna obejmuje też wygenerowany dźwięk |
 | 2026-12-13 | Pakowanie: PyInstaller w trybie folderu (nie jednego pliku) + Inno Setup instalujący per użytkownik (bez uprawnień administratora); yt-dlp dołączony jako pliki źródłowe | Szybszy start niż onefile; aktualizacja yt-dlp musi móc podmienić moduł; dane użytkownika poza folderem programu |
 
 ## Odpowiedzi użytkownika (2026-12-13)
@@ -184,4 +296,9 @@ Brak na teraz. Kolejne pojawią się przy testach z prawdziwymi danymi (np. traf
 | Blokady Reddita / feedów | Kolektory opcjonalne, OAuth Reddit, cache, umiarkowane tempo |
 | Halucynacje w pomysłach/scenariuszach | Źródła wybierane z listy ID, sekcja „Do weryfikacji”, niska temperatura dla analiz |
 | Długi czas przebiegu na CPU | Prefilter bez LLM, budżety profilu, przebieg przyrostowy, wyniki pokazywane na bieżąco |
+| Przebitki niepasujące do omawianego fragmentu albo monotonne (etap 6) | Dopasowanie do sekcji i zdania, reguły różnorodności, ręczna podmiana każdej pozycji |
+| Zrzuty stron psute przez banery cookies, płatne treści, blokady (etap 6) | Próba „odrzuć”, inaczej pozycja „do zrobienia ręcznie”; zawsze link do strony |
+| Klon głosu/avatar użyty do podszywania się pod kogoś (etap 7) | Nagranie zgody z losowym zdaniem, porównanie głosu, klon tylko własnego głosu; przypomnienie o oznaczeniu treści w YouTube |
+| Słaba polszczyzna lektora AI (etap 7) | Test PL na stałym zestawie zdań, słownik wymowy, możliwość poprawki tekstu do czytania przed generowaniem |
+| Licencje modeli głosu/avatara zmieniają się lub są niejasne (etap 7) | Licencja sprawdzana przy wyborze, pokazywana w ustawieniach dodatku (jak przy generatorze obrazów) |
 | Prompt injection w treściach z internetu | Ograniczniki w promptach, brak narzędzi z efektami ubocznymi dla agentów |
