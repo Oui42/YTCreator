@@ -6,7 +6,7 @@ import { Link } from "react-router";
 import PageHeader from "../components/PageHeader";
 import { Badge, ChipsInput, ErrorNote, ExternalLink, ProgressBar, Spinner } from "../components/ui";
 import { t } from "../i18n";
-import { content, type ChannelProfile, type FormatWeight, type ProfileResponse, type ProfileUpdate, type StyleGuide } from "../lib/api";
+import { content, type ChannelProfile, type ShotKind, type VisualStyle, type FormatWeight, type ProfileResponse, type ProfileUpdate, type StyleGuide } from "../lib/api";
 import { contentKeys, useActiveJob, useLastJob, useProfile } from "../lib/events";
 import { formatDuration, formatViews, timeAgo } from "../lib/format";
 
@@ -472,6 +472,7 @@ function EditingSection({ profile }: { profile: ChannelProfile }) {
             <Stat label={t("pages.channel.editingPause")} value={style.pause_median_s == null ? "—" : `${fmt(style.pause_median_s, 2)} s`} />
             <Stat label={t("pages.channel.editingSpeech")} value={style.speech_share == null ? "—" : `${Math.round(style.speech_share * 100)}%`} />
           </dl>
+          {style.visual && <VisualStyleView visual={style.visual} />}
           {style.videos && style.videos.length > 0 && (
             <p className="text-xs muted">
               {t("pages.channel.editingFrom")} {style.videos.map((v) => v.title).join(" · ")}
@@ -482,6 +483,42 @@ function EditingSection({ profile }: { profile: ChannelProfile }) {
         !job && <p className="muted">{t("pages.channel.editingEmpty")}</p>
       )}
     </section>
+  );
+}
+
+const SHOT_COLOURS: Record<ShotKind, string> = {
+  talking_head: "#8b7cf6",
+  screen_program: "#38bdf8",
+  web_page: "#f59e0b",
+  graphic: "#34d399",
+  photo: "#f472b6",
+  other: "#a1a1aa",
+};
+
+function VisualStyleView({ visual }: { visual: VisualStyle }) {
+  const kinds = (Object.keys(visual.shares) as ShotKind[]).filter((k) => visual.shares[k] > 0);
+  return (
+    <div className="space-y-2">
+      <h3 className="font-medium">{t("pages.channel.visualTitle")}</h3>
+      <p className="text-sm">{visual.description}</p>
+      <div className="flex h-4 overflow-hidden rounded" role="img" aria-label={t("pages.channel.visualTitle")}>
+        {kinds.map((k) => (
+          <div key={k} style={{ width: `${visual.shares[k] * 100}%`, background: SHOT_COLOURS[k] }} title={t(`shots.${k}`)} />
+        ))}
+      </div>
+      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+        {kinds.map((k) => (
+          <li key={k} className="flex items-center gap-1.5">
+            <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: SHOT_COLOURS[k] }} aria-hidden />
+            {t(`shots.${k}`)} {Math.round(visual.shares[k] * 100)}%
+            {visual.median_len_s[k] != null && <span className="muted">· {t("pages.channel.visualLen", { s: fmt(visual.median_len_s[k]) })}</span>}
+          </li>
+        ))}
+      </ul>
+      <p className="text-xs muted">
+        {visual.method === "vision" ? t("pages.channel.visualByModel", { model: visual.model ?? "", n: visual.shots }) : t("pages.channel.visualByRules", { n: visual.shots })}
+      </p>
+    </div>
   );
 }
 

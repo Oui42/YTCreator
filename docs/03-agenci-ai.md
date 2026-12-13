@@ -22,6 +22,7 @@ Agenci nie wskazują konkretnego modelu, tylko **rolę**. Profil sprzętowy mapu
 | `main` | analiza trendów, pomysły, analiza kanału | rozumowanie, dobry polski |
 | `writer` | scenariusze, akcje edytora | najlepszy polski i styl, dłuższy kontekst |
 | `embed` | embeddingi do deduplikacji, klastrów, podobieństwa | wielojęzyczny (PL+EN) |
+| `vision` (opcj., etap 6) | rodzaj ujęcia na klatkach filmów twórcy (styl wizualny) | model z obrazem; domyślnie Gemma 3 z profilu (ten sam co `writer`, więc zwykle nic do pobrania); nie blokuje gotowości programu — bez niego reguły na statystykach obrazu |
 | `asr` (opcj.) | transkrypcja audio, gdy brak napisów | faster-whisper na CPU (int8) — nie zajmuje VRAM; limit filmów na analizę wg profilu (`services/asr.PER_RUN`) |
 
 Na słabszym sprzęcie `main` i `writer` mogą być tym samym modelem (mniej przeładowań).
@@ -212,6 +213,36 @@ po słowie; „Zastąp” to zwykła zmiana w edytorze (autozapis, Ctrl+Z). Por�
   powtórek → łączenie mowy przez pauzy ≤ progu, margines 0,1 s → znaczniki ze scenariusza (dopasowanie
   `SequenceMatcher` słów scenariusza do rozpoznanych) → sugestie „Zmiana kadru” gdy długo nic się nie dzieje
   (≥ 2,5× średniego ujęcia kanału) → XML FCP7 + lista ujęć.
+
+### 11. Styl wizualny (`vision`, opcjonalnie, etap 6)
+- Część EditingStyle: po wykryciu cięć jedna klatka ze środka każdego ujęcia (do 40 na film, 512 px, JPEG) →
+  prompt `shot_classifier.md` z obrazem → `talking_head | screen_program | web_page | graphic | photo | other`
+  + „obraz w obrazie” + krótka notatka. Klatki, których model nie rozpozna, zostają z odpowiedzią reguł (jasność,
+  gęstość krawędzi, nasycenie, liczba kolorów, odcienie skóry w środku kadru).
+- Wynik `editing_style.visual`: udział rodzajów (wg czasu), typowa długość każdego, długość „głowy” przed
+  przebitką, długość jednej przebitki i całej serii przebitek, udział okienka, udział „głowy” w pierwszych 30 s,
+  najczęstsze sekwencje, opis. Model w slocie LLM (jeden model w VRAM).
+
+### 12. BrollPlanner (`main`, etap 6) — przebitki na żądanie
+- Wejście: wstępny montaż (słowa z czasami na osi po montażu, `result.words`), scenariusz (zdania, wskazówki
+  „[EKRAN]”, przypisy `[n]`, lista „Źródła”), styl wizualny kanału.
+- Deterministycznie: czasy zdań (dopasowanie słów scenariusza do rozpoznanych; bez mowy — wg pozycji, „≈”),
+  miejsca: wskazówki „[EKRAN]” najpierw, potem rytm kanału („głowa” → seria przebitek pocięta na ujęcia o długości
+  z kanału; w pierwszych 30 s krócej, jeśli kanał tak robi), dozwolone rodzaje na miejsce (proporcje kanału,
+  najwyżej 2× z rzędu ten sam, zdanie z przypisem → strona źródła, treść wskazówki → rodzaj).
+- LLM (`broll_planner.md`, grupy do 6 miejsc w obrębie sekcji) tylko wybiera spośród dozwolonych rodzajów i
+  wypełnia element: strona + fraza do zaznaczenia, film + rozdział, grafika (układ + krótkie teksty), co nagrać,
+  opis obrazu.
+- Filmy ze źródeł (rodzaj `video`): z udziału „strony” kanału połowa idzie na filmy (całość, gdy nie ma stron);
+  zdanie z przypisem do filmu → film. Moment: wybrany rozdział, w nim najczęściej odtwarzany fragment, z dala od
+  innych wycinków tego filmu, bez pierwszych 15 s i końcówki. Miejsce < 2,5 s → kadr, dłuższe → wycinek.
+  Jeden film daje najwyżej ok. 1 przebitkę na minutę swojej długości (2–6); nadmiar dostaje inny rodzaj.
+- Walidacja: strona tylko ze źródła, które nie jest filmem (film pokazywany jest kadrem/wycinkiem z linkiem);
+  liczby na grafice porównywane z wypowiedzią (także słownie: „trzy” = 3) — wykres / duża liczba / oś czasu z
+  liczbami, których nikt nie powiedział, zamieniane na cytat zdania; reszta oznaczana „sprawdź liczby”.
+- Pliki: grafiki (`services/graphics.py`), zrzuty stron (`services/screenshots.py`), obrazy z generatora (gdy
+  dodatek jest zainstalowany), kadry i wycinki filmów (`services/video_sources.py`), lista nagrań do zrobienia;
+  potem XML z przebitkami na V2 (pasek z linkiem nad wycinkiem na V3).
 
 ## Szablon scenariusza (wyjście ScriptWriter)
 

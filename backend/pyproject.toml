@@ -25,6 +25,7 @@ dependencies = [
     "fpdf2>=2.9.0",
     "faster-whisper>=1.2.1",
     "av>=14,<16",
+    "websockets>=14",
 ]
 
 [dependency-groups]

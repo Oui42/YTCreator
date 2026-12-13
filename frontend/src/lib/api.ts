@@ -1,5 +1,5 @@
 import { t } from "../i18n";
-export type Role = "fast" | "main" | "writer" | "embed";
+export type Role = "fast" | "main" | "writer" | "embed" | "vision";
 
 export interface GpuInfo {
   name: string;
@@ -43,6 +43,7 @@ export interface BenchmarkResult {
 export interface RoleStatus {
   role: Role;
   label: string;
+  optional?: boolean; // the program works without this model
   model: string;
   custom: boolean;
   installed: boolean;
@@ -142,34 +143,62 @@ export interface YtdlpStatus {
 export const api = {
   ytdlp: () => request<YtdlpStatus>("/api/ytdlp"),
   appUpdate: () => request<AppUpdateStatus>("/api/app-update"),
-  checkAppUpdate: () => request<AppUpdateStatus>("/api/app-update/check", { method: "POST" }),
-  downloadAppUpdate: () => request<Job>("/api/app-update/download", { method: "POST" }),
-  installAppUpdate: () => request<{ ok: boolean }>("/api/app-update/install", { method: "POST" }),
-  saveYtdlp: (auto: boolean) => request<YtdlpStatus>("/api/ytdlp", { method: "PUT", body: JSON.stringify({ auto }) }),
+  checkAppUpdate: () =>
+    request<AppUpdateStatus>("/api/app-update/check", { method: "POST" }),
+  downloadAppUpdate: () =>
+    request<Job>("/api/app-update/download", { method: "POST" }),
+  installAppUpdate: () =>
+    request<{ ok: boolean }>("/api/app-update/install", { method: "POST" }),
+  saveYtdlp: (auto: boolean) =>
+    request<YtdlpStatus>("/api/ytdlp", {
+      method: "PUT",
+      body: JSON.stringify({ auto }),
+    }),
   updateYtdlp: () => request<Job>("/api/ytdlp/update", { method: "POST" }),
   asr: () => request<AsrInfo>("/api/asr"),
   saveAsr: (body: { enabled: boolean; model: AsrModel }) =>
     request<AsrInfo>("/api/asr", { method: "PUT", body: JSON.stringify(body) }),
   downloadAsr: (model: AsrModel) =>
-    request<Job>("/api/asr/download", { method: "POST", body: JSON.stringify({ enabled: true, model }) }),
+    request<Job>("/api/asr/download", {
+      method: "POST",
+      body: JSON.stringify({ enabled: true, model }),
+    }),
   schedule: () => request<ScheduleInfo>("/api/schedule"),
   saveSchedule: (body: ScheduleSettings) =>
-    request<ScheduleInfo>("/api/schedule", { method: "PUT", body: JSON.stringify(body) }),
+    request<ScheduleInfo>("/api/schedule", {
+      method: "PUT",
+      body: JSON.stringify(body),
+    }),
   youtubeApi: () => request<YouTubeApiInfo>("/api/youtube-api"),
   saveYoutubeApi: (body: { key?: string | null; daily_limit: number }) =>
-    request<YouTubeApiInfo>("/api/youtube-api", { method: "PUT", body: JSON.stringify(body) }),
-  health: () => request<{ status: string; version: string; desktop: boolean }>("/api/system/health"),
+    request<YouTubeApiInfo>("/api/youtube-api", {
+      method: "PUT",
+      body: JSON.stringify(body),
+    }),
+  health: () =>
+    request<{ status: string; version: string; desktop: boolean }>(
+      "/api/system/health",
+    ),
   appSettings: () => request<AppSettings>("/api/app/settings"),
   saveAppSettings: (body: AppSettings) =>
-    request<AppSettings>("/api/app/settings", { method: "PUT", body: JSON.stringify(body) }),
+    request<AppSettings>("/api/app/settings", {
+      method: "PUT",
+      body: JSON.stringify(body),
+    }),
   hardware: () => request<HardwareInfo>("/api/system/hardware"),
   aiStatus: () => request<AiStatus>("/api/system/ai"),
-  saveAi: (profile_id: string | null, role_models: Partial<Record<Role, string | null>>) =>
+  saveAi: (
+    profile_id: string | null,
+    role_models: Partial<Record<Role, string | null>>,
+  ) =>
     request<{ status: string }>("/api/system/ai", {
       method: "PUT",
       body: JSON.stringify({ profile_id, role_models }),
     }),
-  startOllama: () => request<{ running: boolean }>("/api/system/ollama/start", { method: "POST" }),
+  startOllama: () =>
+    request<{ running: boolean }>("/api/system/ollama/start", {
+      method: "POST",
+    }),
   benchmark: (role: Role) =>
     request<BenchmarkResult>("/api/system/benchmark", {
       method: "POST",
@@ -197,7 +226,8 @@ export async function pullModel(
     body: JSON.stringify({ model }),
     signal,
   });
-  if (!res.ok || !res.body) throw new ApiError(`HTTP ${res.status}`, res.status);
+  if (!res.ok || !res.body)
+    throw new ApiError(`HTTP ${res.status}`, res.status);
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
@@ -210,7 +240,8 @@ export async function pullModel(
       const chunk = buffer.slice(0, idx);
       buffer = buffer.slice(idx + 2);
       for (const line of chunk.split("\n")) {
-        if (line.startsWith("data: ")) onEvent(JSON.parse(line.slice(6)) as PullProgress);
+        if (line.startsWith("data: "))
+          onEvent(JSON.parse(line.slice(6)) as PullProgress);
       }
     }
   }
@@ -385,7 +416,14 @@ export interface Idea {
   format: string;
   effort: "S" | "M" | "L";
   rationale: string;
-  scores: { fit?: number; trend?: number; novelty?: number; format?: number; learned?: number; total?: number };
+  scores: {
+    fit?: number;
+    trend?: number;
+    novelty?: number;
+    format?: number;
+    learned?: number;
+    total?: number;
+  };
   novelty: boolean;
   similar_own: { youtube_id: string; title: string; similarity: number }[];
   status: "new" | "saved" | "rejected" | "scripted";
@@ -418,6 +456,27 @@ export interface ScriptSummary {
   updated_at: string;
 }
 
+export type ShotKind =
+  | "talking_head"
+  | "screen_program"
+  | "web_page"
+  | "graphic"
+  | "photo"
+  | "other";
+
+export interface VisualStyle {
+  method: "vision" | "rules";
+  model: string | null;
+  shots: number;
+  shares: Record<ShotKind, number>;
+  median_len_s: Partial<Record<ShotKind, number>>;
+  head_run_s: number | null;
+  broll_len_s: number | null;
+  pip_share: number;
+  hook_head_share: number;
+  description: string;
+}
+
 export interface EditingStyle {
   avg_shot_s?: number;
   cuts_per_min?: number | null;
@@ -427,7 +486,13 @@ export interface EditingStyle {
   description?: string;
   analyzed_at?: string;
   rough_cut?: { max_pause_s: number; padding_s: number; broll_every_s: number };
-  videos?: { youtube_id: string; title: string; avg_shot_s: number; cuts_per_min: number }[];
+  visual?: VisualStyle;
+  videos?: {
+    youtube_id: string;
+    title: string;
+    avg_shot_s: number;
+    cuts_per_min: number;
+  }[];
 }
 
 export interface RoughCutShot {
@@ -460,8 +525,62 @@ export interface RoughCut {
       asr: boolean;
     };
   };
+  broll: BrollPlan;
   xml_path: string;
   created_at: string;
+}
+
+export type BrollKind =
+  | "web_page"
+  | "graphic"
+  | "screen_program"
+  | "photo"
+  | "video";
+
+export interface BrollItem {
+  n: number;
+  t0: number;
+  t1: number;
+  kind: BrollKind;
+  text: string;
+  section: string;
+  cue: string;
+  approx: boolean;
+  caption: string;
+  status: "ready" | "todo";
+  note: string;
+  file: string;
+  source?: { n: number; title: string; url: string };
+  highlight?: string;
+  graphic?: Record<string, unknown> & { kind: string };
+  verify?: boolean;
+  recording?: string;
+  file_name?: string;
+  image_prompt?: string;
+  /** someone else's video shown as a frame or a clip, always with its link */
+  video?: { n: number; id: string; title: string; channel: string; duration: number };
+  mode?: "clip" | "frame";
+  at?: number | null;
+  link?: string;
+  preview?: string;
+}
+
+export interface BrollPlan {
+  status?: "processing" | "done" | "failed";
+  error?: string;
+  created_at?: string;
+  folder?: string;
+  rhythm?: {
+    head_s: number;
+    broll_s: number;
+    hook_head_s: number;
+    shares: Record<BrollKind, number>;
+    from_style: boolean;
+  };
+  items?: BrollItem[];
+  stats?: { items: number; ready: number; todo: number; approx?: boolean };
+  /** sources shown on screen, ready for the video's description */
+  description?: string;
 }
 
 export interface RoughCutDefaults {
@@ -499,7 +618,13 @@ export interface TitlePatterns {
   median_length: number;
   median_words: number;
   patterns: TitlePattern[];
-  top_titles: { title: string; url: string; views: number; outlier: number | null; channel: string | null }[];
+  top_titles: {
+    title: string;
+    url: string;
+    views: number;
+    outlier: number | null;
+    channel: string | null;
+  }[];
   own_top: { title: string; views: number }[];
 }
 
@@ -530,7 +655,10 @@ export type BackgroundKind = "gradient" | "photo" | "frame" | "generated";
 
 export interface ThumbnailOptions {
   layouts: Record<string, string>;
-  palettes: Record<string, { label: string; bg: [string, string]; text: string; accent: string }>;
+  palettes: Record<
+    string,
+    { label: string; bg: [string, string]; text: string; accent: string }
+  >;
   generator: boolean;
   size: [number, number];
 }
@@ -544,7 +672,10 @@ export interface ImagegenStatus {
   ready: boolean;
   installing: boolean;
   runtime_gb: number;
-  models: Record<string, { label: string; download_gb: number; license: string; downloaded: boolean }>;
+  models: Record<
+    string,
+    { label: string; download_gb: number; license: string; downloaded: boolean }
+  >;
 }
 
 export interface ScriptVersionInfo {
@@ -575,8 +706,12 @@ export interface MaterialFilters {
 const json = (body: unknown): RequestInit => ({ body: JSON.stringify(body) });
 
 function qs(params: Record<string, string | number | undefined>): string {
-  const entries = Object.entries(params).filter(([, v]) => v !== undefined && v !== "");
-  return new URLSearchParams(entries.map(([k, v]) => [k, String(v)])).toString();
+  const entries = Object.entries(params).filter(
+    ([, v]) => v !== undefined && v !== "",
+  );
+  return new URLSearchParams(
+    entries.map(([k, v]) => [k, String(v)]),
+  ).toString();
 }
 
 export interface ProfileSummary {
@@ -588,7 +723,14 @@ export interface ProfileSummary {
   active: boolean;
 }
 
-export type AssistAction = "improve" | "shorten" | "expand" | "simplify" | "style" | "section" | "custom";
+export type AssistAction =
+  | "improve"
+  | "shorten"
+  | "expand"
+  | "simplify"
+  | "style"
+  | "section"
+  | "custom";
 
 export interface AssistRequest {
   action: AssistAction;
@@ -638,7 +780,11 @@ export async function assistStream(
       const line = buffer.slice(0, nl).trim();
       buffer = buffer.slice(nl + 1);
       if (!line) continue;
-      const msg = JSON.parse(line) as { t?: string; done?: string; error?: string };
+      const msg = JSON.parse(line) as {
+        t?: string;
+        done?: string;
+        error?: string;
+      };
       if (msg.t) onChunk(msg.t);
       if (msg.error) throw new ApiError(msg.error, 500);
       if (msg.done !== undefined) return msg.done;
@@ -677,7 +823,11 @@ export interface TrendDetail {
 }
 
 /** Word/PDF file built by the backend from the editor's current text. */
-export async function exportScript(id: number, format: "docx" | "pdf", markdown: string): Promise<Blob> {
+export async function exportScript(
+  id: number,
+  format: "docx" | "pdf",
+  markdown: string,
+): Promise<Blob> {
   const res = await fetch(`/api/scripts/${id}/export`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -706,19 +856,57 @@ export const content = {
     remove_retakes: boolean;
     use_asr: boolean;
   }) => request<Job>("/api/roughcuts", { method: "POST", ...json(body) }),
-  deleteRoughCut: (id: number) => request<{ ok: boolean }>(`/api/roughcuts/${id}`, { method: "DELETE" }),
-  analyzeEditing: () => request<Job>("/api/profile/editing", { method: "POST" }),
+  deleteRoughCut: (id: number) =>
+    request<{ ok: boolean }>(`/api/roughcuts/${id}`, { method: "DELETE" }),
+  planBroll: (id: number) =>
+    request<Job>(`/api/roughcuts/${id}/broll`, { method: "POST" }),
+  redoBroll: (
+    id: number,
+    n: number,
+    kind?: BrollKind,
+    video?: { at?: number; mode?: "clip" | "frame" },
+  ) =>
+    request<Job>(`/api/roughcuts/${id}/broll/${n}/redo`, {
+      method: "POST",
+      ...json({
+        kind: kind ?? null,
+        at: video?.at ?? null,
+        mode: video?.mode ?? null,
+      }),
+    }),
+  deleteBroll: (id: number, n: number) =>
+    request<RoughCut>(`/api/roughcuts/${id}/broll/${n}`, { method: "DELETE" }),
+  attachBrollFiles: (id: number, folder: string) =>
+    request<{ matched: number[]; cut: RoughCut }>(
+      `/api/roughcuts/${id}/broll/files`,
+      { method: "POST", ...json({ folder }) },
+    ),
+  analyzeEditing: () =>
+    request<Job>("/api/profile/editing", { method: "POST" }),
   titlePatterns: () => request<TitlePatterns>("/api/titles/patterns"),
-  suggestTitles: (scriptId: number) => request<Job>(`/api/scripts/${scriptId}/titles`, { method: "POST" }),
+  suggestTitles: (scriptId: number) =>
+    request<Job>(`/api/scripts/${scriptId}/titles`, { method: "POST" }),
   thumbnailOptions: () => request<ThumbnailOptions>("/api/thumbnails/options"),
-  thumbnails: (scriptId: number) => request<Thumbnail[]>(`/api/scripts/${scriptId}/thumbnails`),
+  thumbnails: (scriptId: number) =>
+    request<Thumbnail[]>(`/api/scripts/${scriptId}/thumbnails`),
   designThumbnails: (
     scriptId: number,
-    body: { background: { kind: BackgroundKind; path?: string; time_s?: number }; title?: string },
-  ) => request<Job>(`/api/scripts/${scriptId}/thumbnails`, { method: "POST", ...json(body) }),
+    body: {
+      background: { kind: BackgroundKind; path?: string; time_s?: number };
+      title?: string;
+    },
+  ) =>
+    request<Job>(`/api/scripts/${scriptId}/thumbnails`, {
+      method: "POST",
+      ...json(body),
+    }),
   editThumbnail: (id: number, body: Partial<ThumbnailConcept>) =>
-    request<Thumbnail>(`/api/thumbnails/${id}`, { method: "PUT", ...json(body) }),
-  deleteThumbnail: (id: number) => request<{ ok: boolean }>(`/api/thumbnails/${id}`, { method: "DELETE" }),
+    request<Thumbnail>(`/api/thumbnails/${id}`, {
+      method: "PUT",
+      ...json(body),
+    }),
+  deleteThumbnail: (id: number) =>
+    request<{ ok: boolean }>(`/api/thumbnails/${id}`, { method: "DELETE" }),
   uploadPhoto: (filename: string, contentBase64: string) =>
     request<{ path: string }>("/api/thumbnails/upload", {
       method: "POST",
@@ -730,52 +918,94 @@ export const content = {
       ...json({ path, time_s: timeS }),
     }),
   imagegen: () => request<ImagegenStatus>("/api/imagegen"),
-  installImagegen: (model: string) => request<Job>("/api/imagegen/install", { method: "POST", ...json({ model }) }),
-  removeImagegen: () => request<{ ok: boolean }>("/api/imagegen", { method: "DELETE" }),
+  installImagegen: (model: string) =>
+    request<Job>("/api/imagegen/install", {
+      method: "POST",
+      ...json({ model }),
+    }),
+  removeImagegen: () =>
+    request<{ ok: boolean }>("/api/imagegen", { method: "DELETE" }),
   trends: () => request<TrendWithExamples[]>("/api/trends"),
   trend: (id: number) => request<TrendDetail>(`/api/trends/${id}`),
   refreshTrends: () => request<Job>("/api/trends/refresh", { method: "POST" }),
   profiles: () => request<ProfileSummary[]>("/api/profiles"),
   analyzeStyle: () => request<Job>("/api/profile/style", { method: "POST" }),
-  activateProfile: (id: number) => request<{ ok: boolean }>(`/api/profiles/${id}/activate`, { method: "POST" }),
-  deleteProfile: (id: number) => request<{ ok: boolean }>(`/api/profiles/${id}`, { method: "DELETE" }),
+  activateProfile: (id: number) =>
+    request<{ ok: boolean }>(`/api/profiles/${id}/activate`, {
+      method: "POST",
+    }),
+  deleteProfile: (id: number) =>
+    request<{ ok: boolean }>(`/api/profiles/${id}`, { method: "DELETE" }),
 
   jobs: () => request<Job[]>("/api/jobs?limit=30"),
-  cancelJob: (id: number) => request<{ ok: boolean }>(`/api/jobs/${id}/cancel`, { method: "POST" }),
+  cancelJob: (id: number) =>
+    request<{ ok: boolean }>(`/api/jobs/${id}/cancel`, { method: "POST" }),
 
   profile: () => request<ProfileResponse>("/api/profile"),
-  analyzeChannel: (url: string) => request<Job>("/api/profile/analyze", { method: "POST", ...json({ url }) }),
-  updateProfile: (body: ProfileUpdate) => request<ChannelProfile>("/api/profile", { method: "PUT", ...json(body) }),
+  analyzeChannel: (url: string) =>
+    request<Job>("/api/profile/analyze", { method: "POST", ...json({ url }) }),
+  updateProfile: (body: ProfileUpdate) =>
+    request<ChannelProfile>("/api/profile", { method: "PUT", ...json(body) }),
 
   sources: () => request<Source[]>("/api/sources"),
   discover: () => request<Job>("/api/sources/discover", { method: "POST" }),
-  addSource: (url: string) => request<Source>("/api/sources", { method: "POST", ...json({ url }) }),
+  addSource: (url: string) =>
+    request<Source>("/api/sources", { method: "POST", ...json({ url }) }),
   setSourceStatus: (id: number, status: Source["status"]) =>
-    request<Source>(`/api/sources/${id}`, { method: "PATCH", ...json({ status }) }),
+    request<Source>(`/api/sources/${id}`, {
+      method: "PATCH",
+      ...json({ status }),
+    }),
 
   startRun: () => request<Job>("/api/runs", { method: "POST" }),
 
   materials: (f: MaterialFilters) =>
     request<Material[]>(`/api/materials?${qs({ ...f })}`),
 
-  ideas: (status: string) => request<IdeaWithSources[]>(`/api/ideas?status=${status}`),
-  setIdeaStatus: (id: number, status: "new" | "saved" | "rejected", reject_reason?: string) =>
-    request<Idea>(`/api/ideas/${id}`, { method: "PATCH", ...json({ status, reject_reason }) }),
+  ideas: (status: string) =>
+    request<IdeaWithSources[]>(`/api/ideas?status=${status}`),
+  setIdeaStatus: (
+    id: number,
+    status: "new" | "saved" | "rejected",
+    reject_reason?: string,
+  ) =>
+    request<Idea>(`/api/ideas/${id}`, {
+      method: "PATCH",
+      ...json({ status, reject_reason }),
+    }),
 
   scripts: () => request<ScriptSummary[]>("/api/scripts"),
   scriptDefaults: () => request<ScriptOptions>("/api/scripts/defaults"),
-  createScript: (body: { idea_id?: number; title?: string; options: ScriptOptions }) =>
-    request<{ script: Script; job: Job }>("/api/scripts", { method: "POST", ...json(body) }),
+  createScript: (body: {
+    idea_id?: number;
+    title?: string;
+    options: ScriptOptions;
+  }) =>
+    request<{ script: Script; job: Job }>("/api/scripts", {
+      method: "POST",
+      ...json(body),
+    }),
   script: (id: number) => request<ScriptDetail>(`/api/scripts/${id}`),
-  saveDraft: (id: number, body: { draft_md?: string; title?: string; status?: Script["status"] }) =>
-    request<Script>(`/api/scripts/${id}`, { method: "PUT", ...json(body) }),
+  saveDraft: (
+    id: number,
+    body: { draft_md?: string; title?: string; status?: Script["status"] },
+  ) => request<Script>(`/api/scripts/${id}`, { method: "PUT", ...json(body) }),
   saveVersion: (id: number, note?: string) =>
-    request<ScriptVersionInfo>(`/api/scripts/${id}/versions`, { method: "POST", ...json({ note }) }),
+    request<ScriptVersionInfo>(`/api/scripts/${id}/versions`, {
+      method: "POST",
+      ...json({ note }),
+    }),
   version: (id: number, number: number) =>
-    request<ScriptVersionInfo & { content_md: string }>(`/api/scripts/${id}/versions/${number}`),
+    request<ScriptVersionInfo & { content_md: string }>(
+      `/api/scripts/${id}/versions/${number}`,
+    ),
   regenerate: (id: number, options: ScriptOptions) =>
-    request<Job>(`/api/scripts/${id}/regenerate`, { method: "POST", ...json(options) }),
-  deleteScript: (id: number) => request<{ ok: boolean }>(`/api/scripts/${id}`, { method: "DELETE" }),
+    request<Job>(`/api/scripts/${id}/regenerate`, {
+      method: "POST",
+      ...json(options),
+    }),
+  deleteScript: (id: number) =>
+    request<{ ok: boolean }>(`/api/scripts/${id}`, { method: "DELETE" }),
 };
 
 export function thumbnailUrl(
@@ -786,13 +1016,27 @@ export function thumbnailUrl(
   return `/api/thumbnails/${thumb.id}/image?size=${size}&format=${format}&v=${thumb.version}`;
 }
 
-export async function thumbnailBlob(thumb: Thumbnail, format: "png" | "jpg"): Promise<Blob> {
+export async function thumbnailBlob(
+  thumb: Thumbnail,
+  format: "png" | "jpg",
+): Promise<Blob> {
   const res = await fetch(thumbnailUrl(thumb, "full", format));
   if (!res.ok) throw new ApiError(t("thumbs.downloadError"), res.status);
   return res.blob();
 }
 
-export async function roughCutFile(id: number, kind: "xml" | "shotlist"): Promise<Blob> {
+export function brollImageUrl(
+  cutId: number,
+  item: BrollItem,
+  size: "small" | "full" = "small",
+): string {
+  return `/api/roughcuts/${cutId}/broll/${item.n}/image?size=${size}&v=${encodeURIComponent(item.preview || item.file)}`;
+}
+
+export async function roughCutFile(
+  id: number,
+  kind: "xml" | "shotlist" | "broll/todo",
+): Promise<Blob> {
   const res = await fetch(`/api/roughcuts/${id}/${kind}`);
   if (!res.ok) throw new ApiError(t("cut.downloadError"), res.status);
   return res.blob();

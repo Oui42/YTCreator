@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 
 from fastapi import HTTPException
 from sqlmodel import Session, col, delete, select
 
+from app.core.config import get_settings
 from app.db.models import (
     ChannelProfile,
     Embedding,
@@ -75,6 +77,7 @@ def delete_profile(session: Session, profile_id: int) -> None:
     files += [
         Path(p) for p in session.exec(select(RoughCut.xml_path).where(RoughCut.profile_id == profile_id)) if p
     ]
+    cut_ids = [c for c in session.exec(select(RoughCut.id).where(RoughCut.profile_id == profile_id)) if c]
     stmts = [
         delete(Thumbnail).where(col(Thumbnail.profile_id) == profile_id),
         delete(RoughCut).where(col(RoughCut.profile_id) == profile_id),
@@ -101,6 +104,8 @@ def delete_profile(session: Session, profile_id: int) -> None:
     session.commit()
     for f in files:
         f.unlink(missing_ok=True)
+    for cid in cut_ids:  # b-roll files of the cuts (stage 6)
+        shutil.rmtree(get_settings().resolved_data_dir / "broll" / str(cid), ignore_errors=True)
     if get_value(session, KEY_ACTIVE) == profile_id:
         nxt = session.exec(select(ChannelProfile.id).order_by(col(ChannelProfile.id))).first()
         set_value(session, KEY_ACTIVE, nxt)

@@ -6,6 +6,7 @@ import asyncio
 import base64
 import binascii
 import io
+import shutil
 import uuid
 from pathlib import Path
 from typing import Any, Literal
@@ -16,7 +17,7 @@ from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, Field
 from sqlmodel import col, select
 
-from app.agents import rough_cut, thumbnails
+from app.agents import broll, rough_cut, thumbnails
 from app.api.content import SessionDep, _own_script
 from app.core.jobs import PRIORITY_INTERACTIVE, jobs
 from app.db.models import Job, RoughCut, Script, Thumbnail
@@ -302,6 +303,7 @@ class RoughCutOut(BaseModel):
     settings: dict[str, Any]
     media: dict[str, Any]
     result: dict[str, Any]
+    broll: dict[str, Any]
     xml_path: str
     created_at: Any
 
@@ -318,7 +320,8 @@ def _cut_out(session: SessionDep, cut: RoughCut) -> RoughCutOut:
         status=cut.status,
         settings=cut.settings,
         media=cut.media,
-        result=cut.result,
+        result={k: v for k, v in (cut.result or {}).items() if k != "words"},
+        broll=cut.broll or {},
         xml_path=cut.xml_path,
         created_at=cut.created_at,
     )
@@ -440,11 +443,126 @@ def delete_rough_cut(cut_id: int, session: SessionDep) -> dict[str, bool]:
     cut = _own_cut(session, cut_id)
     if cut.status == "processing" and jobs.active("roughcut", cut.profile_id):
         raise HTTPException(status_code=409, detail="Poczekaj, aż montaż się skończy, albo go anuluj.")
+    if jobs.active("broll", cut.profile_id):
+        raise HTTPException(status_code=409, detail="Poczekaj, aż skończy się przygotowanie przebitek.")
     if cut.xml_path:
         Path(cut.xml_path).unlink(missing_ok=True)
+    assert cut.id is not None
+    shutil.rmtree(broll.broll_dir(cut.id), ignore_errors=True)
     session.delete(cut)
     session.commit()
     return {"ok": True}
+
+
+# ---------------- b-roll (stage 6) ----------------
+
+
+def _broll_job(session: SessionDep, cut: RoughCut, title: str, fn: Any) -> Job:
+    if jobs.active("broll", cut.profile_id):
+        raise HTTPException(status_code=409, detail="Przebitki już się przygotowują — poczekaj chwilę.")
+    return jobs.submit(
+        "broll", title, fn, profile_id=cut.profile_id, priority=PRIORITY_INTERACTIVE, ref_id=cut.id
+    )
+
+
+@router.post("/roughcuts/{cut_id}/broll")
+async def plan_broll(cut_id: int, session: SessionDep) -> Job:
+    cut = _own_cut(session, cut_id)
+    if cut.status != "done":
+        raise HTTPException(status_code=409, detail="Najpierw musi się skończyć wstępny montaż.")
+    if cut.script_id is None:
+        raise HTTPException(
+            status_code=422, detail="Przebitki dobieram do scenariusza — wybierz montaż ze scenariuszem."
+        )
+
+    async def fn(ctx: Any) -> dict[str, Any]:
+        return await broll.plan_broll(ctx, cut_id)
+
+    return _broll_job(session, cut, "Przebitki do montażu", fn)
+
+
+def _broll_item(cut: RoughCut, n: int) -> dict[str, Any]:
+    item: dict[str, Any] | None = next(
+        (it for it in (cut.broll or {}).get("items") or [] if it["n"] == n), None
+    )
+    if item is None:
+        raise HTTPException(status_code=404, detail="Nie ma takiej przebitki.")
+    return item
+
+
+@router.get("/roughcuts/{cut_id}/broll/{n}/image")
+def broll_image(
+    cut_id: int, n: int, session: SessionDep, size: Literal["full", "small"] = "small"
+) -> Response:
+    item = _broll_item(_own_cut(session, cut_id), n)
+    path = Path(item.get("preview") or item.get("file") or "")  # a clip from a video: its frame
+    if item.get("status") != "ready" or path.suffix.lower() not in broll.IMAGE_EXT or not path.is_file():
+        raise HTTPException(status_code=404, detail="Ta przebitka nie ma obrazu.")
+    if size == "full":
+        return Response(path.read_bytes(), media_type="image/png")
+    img = Image.open(path)
+    img.thumbnail((480, 270))
+    buf = io.BytesIO()
+    img.convert("RGB").save(buf, "JPEG", quality=82)
+    return Response(buf.getvalue(), media_type="image/jpeg", headers={"Cache-Control": "no-cache"})
+
+
+class BrollRedoIn(BaseModel):
+    kind: Literal["web_page", "graphic", "screen_program", "photo", "video"] | None = None
+    at: float | None = Field(default=None, ge=0)  # source video: start of the clip / the frame (seconds)
+    mode: Literal["clip", "frame"] | None = None
+
+
+@router.post("/roughcuts/{cut_id}/broll/{n}/redo")
+async def redo_broll(cut_id: int, n: int, body: BrollRedoIn, session: SessionDep) -> Job:
+    cut = _own_cut(session, cut_id)
+    _broll_item(cut, n)
+
+    async def fn(ctx: Any) -> dict[str, Any]:
+        return await broll.redo_item(ctx, cut_id, n, body.kind, body.at, body.mode)
+
+    return _broll_job(session, cut, f"Przebitka {n} od nowa", fn)
+
+
+@router.delete("/roughcuts/{cut_id}/broll/{n}")
+async def delete_broll(cut_id: int, n: int, session: SessionDep) -> RoughCutOut:
+    cut = _own_cut(session, cut_id)
+    _broll_item(cut, n)
+    if jobs.active("broll", cut.profile_id):
+        raise HTTPException(status_code=409, detail="Poczekaj, aż skończy się przygotowanie przebitek.")
+    await broll.remove_item(cut_id, n)
+    session.refresh(cut)
+    return _cut_out(session, cut)
+
+
+class FolderIn(BaseModel):
+    folder: str = Field(min_length=3, max_length=1000)
+
+
+@router.post("/roughcuts/{cut_id}/broll/files")
+async def attach_broll_files(cut_id: int, body: FolderIn, session: SessionDep) -> dict[str, Any]:
+    cut = _own_cut(session, cut_id)
+    if not (cut.broll or {}).get("items"):
+        raise HTTPException(status_code=409, detail="Najpierw zaplanuj przebitki.")
+    folder = Path(body.folder.strip().strip('"'))
+    if not await asyncio.to_thread(folder.is_dir):
+        raise HTTPException(status_code=422, detail="Nie znalazłem tego folderu.")
+    got = await broll.attach_folder(cut_id, folder)
+    session.refresh(cut)
+    return {"matched": got, "cut": _cut_out(session, cut)}
+
+
+@router.get("/roughcuts/{cut_id}/broll/todo")
+def broll_todo(cut_id: int, session: SessionDep) -> Response:
+    cut = _own_cut(session, cut_id)
+    script = session.get(Script, cut.script_id) if cut.script_id else None
+    title = script.title if script else Path(cut.source_path).name
+    name = _download_name(session, cut, "md").replace("-montaz.", "-przebitki.")
+    return Response(
+        broll.todo_markdown(cut.broll or {}, title),
+        media_type="text/markdown; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
 
 
 PANEL_DIR = Path(__file__).resolve().parent.parent / "premiere_panel"

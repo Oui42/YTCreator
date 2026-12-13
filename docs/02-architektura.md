@@ -101,7 +101,8 @@ channel_profile   id, name, youtube_channel_id, channel_url, language, niche, su
                   typical_length_min, audience, style_notes, style_guide[json: tone, address, opening,
                   closing, phrases, pacing, explaining, avoid], style_analyzed_at, editing_style[json: avg_shot_s,
                   cuts_per_min, hook_cuts_per_min, pause_median_s, pause_p75_s, speech_share, rough_cut{...},
-                  videos[...]], profile_origin(auto|manual),
+                  visual{shares, median_len_s, head_run_s, broll_len_s, broll_run_s, pip_share, …} (etap 6),
+                  videos[... shots[{start, end, kind, pip, note}]]], profile_origin(auto|manual),
                   status(draft|active), last_discovery_at, last_run_at, created_at
 source            id, profile_id, type(rss|reddit|hn|yt_search|yt_channel|trends), name, config[json],
                   language, enabled, origin(discovered|catalog|user), status(active|proposed|blocked|stale),
@@ -130,7 +131,9 @@ script            id, idea_id?, title, current_version_id, options[json], extras
 thumbnail         id, profile_id, script_id, batch, n, concept[json], background[json: kind, path, time_s],
                   image_path, created_at          # PNG 1920×1080 w <dane>/thumbnails
 rough_cut         id, profile_id, script_id?, source_path, status(processing|done|failed), settings[json],
-                  media[json], result[json: clips, retakes, shots, stats], xml_path, created_at
+                  media[json], result[json: clips, retakes, shots, words(na osi po montażu), stats],
+                  broll[json: status, dir, rhythm, items[{n, t0, t1, kind, text, source, highlight, graphic,
+                  recording, file, status(ready|todo), note}], stats, folder] (etap 6), xml_path, created_at
 script_version    id, script_id, number, content_md, author(ai|user), model, note, created_at
 run               id, profile_id, started_at, finished_at, status, stats[json], hardware_profile
 job               id, profile_id?, type, ref_id?(np. script_id), title, status(queued|running|done|failed|cancelled), progress(0-1),
@@ -216,6 +219,22 @@ godzinie nie uruchamia analizy od razu (pierwsza jutro).
   program uruchamia `imagegen_worker.py` jako proces potomny i rozmawia z nim liniami JSON (postęp/wynik/błąd).
 - Pliki etapu 5 w katalogu danych: `thumbnails/`, `roughcuts/`, `updates/`, `runtime/imagegen/`. Usunięcie
   kanału kasuje jego miniatury i pliki XML.
+
+## Etap 6 — przebitki
+
+- Plan przebitek (`agents/broll.py`) jest zapisywany w `rough_cut.broll` (migracja 0007); każde planowanie
+  zapisuje pliki do `<dane>/broll/<id montażu>/plan-<czas>/` i po sukcesie kasuje starsze plany (poprzedni plan
+  jest widoczny, dopóki nowy się nie skończy). Usunięcie montażu albo kanału kasuje folder przebitek.
+- XML: przebitki na V2 (`xmeml.Overlay`): obrazy jako `stillframe` z efektem Basic Motion (skala dopasowana do
+  rozmiaru sekwencji, powolny najazd 100→106%, grafiki 100→103%), własne nagrania twórcy jako klipy bez dźwięku;
+  znaczniki „Przebitka N” z adresem źródła. Wycinek filmu ze źródeł: cały pobrany film jako klip z początkiem
+  w miejscu wycinka, nad nim na V3 przezroczysty PNG z paskiem „kanał · youtu.be/…”. Filmy ze źródeł leżą w
+  `<dane>/broll/<id montażu>/videos/` (wspólne dla kolejnych planów), metadane w `rough_cut.broll.videos`.
+- Zrzuty stron: Microsoft Edge bez okna (`--headless=new`), sterowany protokołem DevTools (`websockets`),
+  zawsze na nowym, tymczasowym profilu (bez ciasteczek i logowań użytkownika), proces kończony po zrzucie.
+  Działa w tle i w trybie deweloperskim; wymaga Edge (jest w Windows) — bez niego pozycje trafiają na listę
+  „do zrobienia”.
+- Grafiki rysowane Pillow (`services/graphics.py`), palety z miniatur; podpis (pasek u dołu) z przezroczystością.
 
 ## Bezpieczeństwo i prywatność
 

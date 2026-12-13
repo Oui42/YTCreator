@@ -53,6 +53,7 @@ function invalidateFor(qc: QueryClient, job: Job): void {
     titles: [contentKeys.script(job.ref_id ?? 0)],
     editing: [contentKeys.profile],
     roughcut: [contentKeys.roughCuts],
+    broll: [contentKeys.roughCuts],
     thumbnails: [contentKeys.thumbnails(job.ref_id ?? 0)],
     imagegen: [contentKeys.imagegen, contentKeys.thumbnailOptions],
   }[job.type] ?? [contentKeys.profile];

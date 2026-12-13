@@ -1,6 +1,7 @@
 """Final Cut Pro 7 XML (xmeml v4) — the timeline format Adobe Premiere Pro imports with File → Import.
 
-One source file, cut into clips placed back to back on V1 and A1(/A2), plus sequence markers.
+One source file, cut into clips placed back to back on V1 and A1(/A2), plus sequence markers. B-roll (stage 6)
+goes on V2: pictures (PNG) with a slow zoom (Basic Motion keyframes) and screen recordings without sound.
 """
 
 from __future__ import annotations
@@ -50,6 +51,23 @@ class Marker:
     comment: str = ""
 
 
+@dataclass
+class Overlay:
+    path: Path
+    start: float  # timeline seconds
+    end: float
+    still: bool = True  # picture; False = video file (screen recording)
+    width: int = 1920
+    height: int = 1080
+    src_in: float = 0.0  # video only
+    src_duration: float = 0.0  # video only: length of the whole file
+    zoom: tuple[float, float] | None = (
+        100.0,
+        106.0,
+    )  # scale % at start → end (relative to fitting the frame)
+    layer: int = 2  # video track: 2 = b-roll, 3 = above it (e.g. the source bar over a clip)
+
+
 def path_url(path: Path) -> str:
     """file://localhost/C:/Users/... with spaces and non-ASCII characters percent-encoded."""
     posix = path.resolve().as_posix()
@@ -77,6 +95,7 @@ def build(
     has_video: bool,
     clips: list[Clip],
     markers: list[Marker],
+    overlays: list[Overlay] | None = None,
 ) -> bytes:
     rate = Rate.from_fps(fps)
     total_src = rate.frames(duration_s)
@@ -173,6 +192,12 @@ def build(
                 _text(link, "trackindex", other_track)
                 _text(link, "clipindex", n + 1)
 
+    if overlays:
+        ids: dict[Path, str] = {}
+        for layer in sorted({o.layer for o in overlays}):
+            on_layer = [o for o in overlays if o.layer == layer]
+            _overlay_track(video_el, on_layer, rate, width or 1920, height or 1080, ids, layer)
+
     for m in markers:
         mk = ET.SubElement(seq, "marker")
         _text(mk, "name", m.name)
@@ -183,3 +208,82 @@ def build(
     ET.indent(root)
     body = ET.tostring(root, encoding="unicode")
     return ('<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE xmeml>\n' + body + "\n").encode("utf-8")
+
+
+def _motion(item: ET.Element, base: float, zoom: tuple[float, float] | None, frames: int) -> None:
+    """Basic Motion: scale the picture to fill the frame, optionally zooming in slowly."""
+    flt = ET.SubElement(item, "filter")
+    eff = ET.SubElement(flt, "effect")
+    _text(eff, "name", "Basic Motion")
+    _text(eff, "effectid", "basic")
+    _text(eff, "effectcategory", "motion")
+    _text(eff, "effecttype", "motion")
+    _text(eff, "mediatype", "video")
+    par = ET.SubElement(eff, "parameter", authoringApp="PremierePro")
+    _text(par, "parameterid", "scale")
+    _text(par, "name", "Scale")
+    _text(par, "valuemin", 0)
+    _text(par, "valuemax", 1000)
+    if zoom is None:
+        _text(par, "value", round(base, 2))
+        return
+    for when, pct in ((0, zoom[0]), (max(1, frames - 1), zoom[1])):
+        kf = ET.SubElement(par, "keyframe")
+        _text(kf, "when", when)
+        _text(kf, "value", round(base * pct / 100, 2))
+
+
+def _overlay_track(
+    video_el: ET.Element,
+    overlays: list[Overlay],
+    rate: Rate,
+    seq_w: int,
+    seq_h: int,
+    ids: dict[Path, str],
+    layer: int = 2,
+) -> None:
+    track = ET.SubElement(video_el, "track")
+    last_end = 0
+    for n, ov in enumerate(sorted(overlays, key=lambda o: o.start)):
+        start = max(rate.frames(ov.start), last_end)
+        end = rate.frames(ov.end)
+        if end - start < 2:
+            continue
+        last_end = end
+        length = end - start
+        item = ET.SubElement(track, "clipitem", id=f"clipitem-broll{'' if layer == 2 else layer}-{n + 1}")
+        _text(item, "name", ov.path.name)
+        _text(item, "enabled", "TRUE")
+        if ov.still:
+            src_total, src_in = length, 0
+        else:
+            src_total = rate.frames(ov.src_duration)
+            src_in = min(rate.frames(ov.src_in), max(0, src_total - length))
+            length = min(length, src_total - src_in)
+            end = start + length
+        _text(item, "duration", src_total)
+        item.append(rate.element())
+        _text(item, "start", start)
+        _text(item, "end", end)
+        _text(item, "in", src_in)
+        _text(item, "out", src_in + length)
+        if ov.path in ids:
+            ET.SubElement(item, "file", id=ids[ov.path])
+        else:
+            fid = f"file-broll-{len(ids) + 1}"
+            ids[ov.path] = fid
+            f = ET.SubElement(item, "file", id=fid)
+            _text(f, "name", ov.path.name)
+            _text(f, "pathurl", path_url(ov.path))
+            f.append(rate.element())
+            _text(f, "duration", src_total)
+            fm = ET.SubElement(f, "media")
+            fv = ET.SubElement(fm, "video")
+            sc = ET.SubElement(fv, "samplecharacteristics")
+            sc.append(rate.element())
+            _text(sc, "width", ov.width)
+            _text(sc, "height", ov.height)
+        if ov.still:
+            _text(item, "stillframe", "TRUE")
+        base = 100 * max(seq_w / max(1, ov.width), seq_h / max(1, ov.height))
+        _motion(item, base, ov.zoom if ov.still else None, length)

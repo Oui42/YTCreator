@@ -229,7 +229,11 @@
       "editingPause": "Typowa pauza",
       "editingSpeech": "Udział mowy",
       "editingFrom": "Na podstawie:",
-      "editingEmpty": "Jeszcze nie przeanalizowano montażu Twoich filmów."
+      "editingEmpty": "Jeszcze nie przeanalizowano montażu Twoich filmów.",
+      "visualTitle": "Co jest na ekranie",
+      "visualLen": "zwykle {s} s",
+      "visualByModel": "Rozpoznane modelem {model} na podstawie {n} ujęć.",
+      "visualByRules": "Rozpoznane w przybliżeniu (bez modelu obrazów) na podstawie {n} ujęć — dokładniej będzie z modelem „Rozpoznawanie obrazów” w ustawieniach AI."
     }
   },
   "settings": {
@@ -438,6 +442,13 @@
       "sourceNote": "Uruchamiasz program z kodu źródłowego — zaktualizuj go przez git (git pull) i scripts\\install.ps1.",
       "noAsset": "To wydanie nie ma jeszcze instalatora.",
       "privacy": "Sprawdzanie łączy się tylko z GitHubem (publiczna lista wydań) i tylko po kliknięciu."
+    },
+    "roleNames": {
+      "fast": "Szybkie zadania (streszczenia, tagi)",
+      "main": "Analiza i pomysły",
+      "writer": "Pisanie scenariuszy",
+      "embed": "Wyszukiwanie podobieństw",
+      "vision": "Rozpoznawanie obrazów (opcjonalne)"
     }
   },
   "jobs": {
@@ -764,5 +775,58 @@
     "panel2": "Jeśli Creative Cloud odmówi (panel nie jest z Adobe Exchange), użyj darmowego UXP Developer Tool: Add Plugin → wskaż manifest.json z rozpakowanego pliku → Load.",
     "panel3": "W Premiere Pro otwórz Okno → Rozszerzenia (UXP) → YTCreator. Program YTCreator musi być uruchomiony.",
     "panelDownload": "Pobierz panel (.ccx)"
+  },
+  "shots": {
+    "talking_head": "gadająca głowa",
+    "screen_program": "nagranie programu",
+    "web_page": "strona / artykuł",
+    "graphic": "grafika / plansza",
+    "photo": "zdjęcie / ilustracja",
+    "other": "inne"
+  },
+  "broll": {
+    "title": "Przebitki",
+    "intro": "Program wstawia na ścieżkę V2 grafiki, zrzuty stron i fragmenty filmów ze źródeł (zawsze z linkiem do filmu) oraz miejsca na Twoje nagrania ekranu — w rytmie Twoich filmów. Pobrany ponownie plik XML zawiera przebitki.",
+    "plan": "Dobierz przebitki",
+    "replan": "Dobierz od nowa",
+    "needsScript": "Przebitki dobieram do scenariusza — ten montaż nie ma scenariusza.",
+    "stats": "gotowe: {ready}, do zrobienia: {todo}",
+    "failed": "Nie udało się dobrać przebitek.",
+    "rhythmStyle": "Rytm z Twoich filmów: mówisz ok. {head} s, przebitka ok. {broll} s.",
+    "rhythmDefault": "Rytm domyślny — przeanalizuj styl montażu na „Mój kanał”, żeby przebitki pasowały do Twoich filmów.",
+    "approx": "Czasy są przybliżone (bez rozpoznawania mowy).",
+    "todoList": "Lista do zrobienia",
+    "folder": "Folder z Twoimi nagraniami i obrazami",
+    "folderPlaceholder": "np. D:\\Nagrania\\film-12",
+    "chooseFolder": "Wybierz folder",
+    "attach": "Dodaj moje pliki",
+    "attached": "Dopasowano plików: {n}.",
+    "ready": "gotowe",
+    "todo": "do zrobienia",
+    "record": "Nagraj",
+    "verify": "Sprawdź liczby na grafice — nie ma ich w wypowiedzi.",
+    "kindLabel": "Rodzaj przebitki",
+    "anyKind": "inny rodzaj",
+    "redo": "Od nowa",
+    "remove": "Usuń przebitkę",
+    "kind": {
+      "web_page": "Strona / artykuł",
+      "graphic": "Grafika",
+      "screen_program": "Nagranie ekranu",
+      "photo": "Zdjęcie / ilustracja",
+      "video": "Film ze źródła"
+    },
+    "description": "Źródła do opisu filmu",
+    "descriptionHint": "Pokazujesz fragmenty tych materiałów — wklej linki do opisu filmu.",
+    "copy": "Kopiuj",
+    "videoClip": "Wycinek od {at}",
+    "videoFrame": "Kadr z {at}",
+    "moment": "Moment w filmie (m:ss)",
+    "modeLabel": "Kadr czy wycinek",
+    "mode": {
+      "clip": "Wycinek",
+      "frame": "Kadr"
+    },
+    "applyMoment": "Pobierz ten moment"
   }
 }

@@ -340,9 +340,12 @@ class JsApi:
             "image": ("Obrazy (*.png;*.jpg;*.jpeg;*.webp;*.bmp)", "Wszystkie pliki (*.*)"),
             "video": ("Nagrania (*.mp4;*.mov;*.mkv;*.avi;*.webm;*.m4v;*.mts;*.mxf)", "Wszystkie pliki (*.*)"),
         }
-        result = self._app.window.create_file_dialog(
-            webview.FileDialog.OPEN, allow_multiple=False, file_types=types.get(kind, types["image"])
-        )
+        if kind == "folder":
+            result = self._app.window.create_file_dialog(webview.FileDialog.FOLDER)
+        else:
+            result = self._app.window.create_file_dialog(
+                webview.FileDialog.OPEN, allow_multiple=False, file_types=types.get(kind, types["image"])
+            )
         if not result:
             return None
         return str(result if isinstance(result, str) else result[0])

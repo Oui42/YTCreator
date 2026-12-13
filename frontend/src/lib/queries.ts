@@ -32,6 +32,6 @@ export function useAiHealth(): AiHealth {
   if (isLoading) return "loading";
   if (isError || !data) return "backend_down";
   if (!data.ollama.running) return "no_ollama";
-  if (data.roles.some((r) => !r.installed)) return "missing_models";
+  if (data.roles.some((r) => !r.installed && !r.optional)) return "missing_models";
   return "ready";
 }

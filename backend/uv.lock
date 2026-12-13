@@ -2756,6 +2756,7 @@ dependencies = [
     { name = "trafilatura" },
     { name = "truststore" },
     { name = "uvicorn", extra = ["standard"] },
+    { name = "websockets" },
     { name = "youtube-transcript-api" },
     { name = "yt-dlp" },
 ]
@@ -2791,6 +2792,7 @@ requires-dist = [
     { name = "trafilatura", specifier = ">=2.4.0" },
     { name = "truststore", specifier = ">=0.10.5" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.32" },
+    { name = "websockets", specifier = ">=14" },
     { name = "youtube-transcript-api", specifier = ">=1.2.6" },
     { name = "yt-dlp", specifier = ">=2026.12.12" },
 ]

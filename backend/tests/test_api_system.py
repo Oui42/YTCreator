@@ -10,7 +10,8 @@ def test_ai_status_without_ollama(client: TestClient) -> None:
     assert data["ollama"]["running"] is False
     assert data["recommended_id"] == "mid_gpu"
     assert data["profile_is_auto"] is True
-    assert {r["role"] for r in data["roles"]} == {"fast", "main", "writer", "embed"}
+    assert {r["role"] for r in data["roles"]} == {"fast", "main", "writer", "embed", "vision"}
+    assert [r["role"] for r in data["roles"] if r["optional"]] == ["vision"]
     assert all(r["installed"] is False for r in data["roles"])
 
 

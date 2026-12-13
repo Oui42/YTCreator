@@ -62,7 +62,7 @@ export default function DashboardPage() {
   const st = (ok: boolean | undefined): StepState => (loading ? "loading" : ok ? "done" : "todo");
   const steps = {
     ollama: st(ai.data?.ollama.running),
-    models: st(ai.data?.roles.every((r) => r.installed)),
+    models: st(ai.data?.roles.every((r) => r.installed || r.optional)),
     channel: st(!!profile),
     profile: st(profile?.status === "active"),
     run: st(!!profile?.last_run_at),

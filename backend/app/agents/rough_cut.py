@@ -286,6 +286,24 @@ def place_events(
     return shots
 
 
+def timeline_words(
+    words: list[tuple[str, float, float]], clips: list[tuple[float, float]]
+) -> list[list[Any]]:
+    """Recognised words that stayed in the edit, with times on the timeline (for placing b-roll)."""
+    out: list[list[Any]] = []
+    offset = 0.0
+    k = 0
+    for s, e in clips:
+        while k < len(words) and words[k][1] < s:
+            k += 1
+        while k < len(words) and words[k][1] < e:
+            w, ws, we = words[k]
+            out.append([w, round(offset + ws - s, 2), round(offset + min(we, e) - s, 2)])
+            k += 1
+        offset += e - s
+    return out
+
+
 def pace_marks(shots: list[Shot], clips: list[tuple[float, float]], every_s: float) -> list[Shot]:
     """Where nothing changes on screen for long, suggest a change of shot at a natural cut."""
     gap_limit = max(MIN_PACE_GAP_S, PACE_GAP_FACTOR * every_s)
@@ -402,26 +420,12 @@ async def _run(
     shots.sort(key=lambda s: s.t)
     timeline = sum(e - s for s, e in clips)
 
-    markers = [
-        xmeml.Marker(
-            sh.t,
-            sh.text[:60],
-            ("≈ " if sh.approx else "") + {"section": "Sekcja", "screen": "Ekran"}.get(sh.kind, "Tempo"),
-        )
-        for sh in shots
-    ]
-    xml = xmeml.build(
-        name=f"{name} — wstępny montaż",
-        source=source,
-        duration_s=info.duration,
-        width=info.width,
-        height=info.height,
-        fps=info.fps,
-        sample_rate=info.sample_rate,
-        audio_channels=info.channels,
-        has_video=info.width > 0,
-        clips=[xmeml.Clip(s, e) for s, e in clips],
-        markers=markers,
+    xml = build_xml(
+        name,
+        source,
+        info.to_dict(),
+        clips,
+        [sh.to_dict() for sh in shots],
     )
     out = roughcuts_dir() / f"{cut_id}_{_slug(name)}.xml"
     await asyncio.to_thread(out.write_bytes, xml)
@@ -439,6 +443,7 @@ async def _run(
         "clips": [[s, e] for s, e in clips],
         "retakes": retakes,
         "shots": [s.to_dict() for s in shots],
+        "words": timeline_words(words, clips),
         "stats": stats,
     }
     with Session(get_engine()) as s:
@@ -451,6 +456,43 @@ async def _run(
         s.add(cut)
         s.commit()
     return stats
+
+
+def build_xml(
+    name: str,
+    source: Path,
+    media: dict[str, Any],
+    clips: list[tuple[float, float]] | list[list[float]],
+    shots: list[dict[str, Any]],
+    overlays: list[xmeml.Overlay] | None = None,
+    extra_markers: list[xmeml.Marker] | None = None,
+) -> bytes:
+    """The Premiere timeline of a cut: V1/A1 the recording, markers, and (stage 6) b-roll on V2."""
+    markers = [
+        xmeml.Marker(
+            float(sh["t"]),
+            str(sh["text"])[:60],
+            ("≈ " if sh.get("approx") else "")
+            + {"section": "Sekcja", "screen": "Ekran"}.get(sh["kind"], "Tempo"),
+        )
+        for sh in shots
+    ]
+    markers += extra_markers or []
+    markers.sort(key=lambda m: m.at)
+    return xmeml.build(
+        name=f"{name} — wstępny montaż",
+        source=source,
+        duration_s=float(media["duration"]),
+        width=int(media["width"]),
+        height=int(media["height"]),
+        fps=float(media["fps"]),
+        sample_rate=int(media["sample_rate"]),
+        audio_channels=int(media.get("channels", 0)),
+        has_video=int(media["width"]) > 0,
+        clips=[xmeml.Clip(float(s), float(e)) for s, e in clips],
+        markers=markers,
+        overlays=overlays,
+    )
 
 
 def _clock(seconds: float) -> str:

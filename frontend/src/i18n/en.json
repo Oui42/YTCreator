@@ -229,7 +229,11 @@
       "editingPause": "Typical pause",
       "editingSpeech": "Speech share",
       "editingFrom": "Based on:",
-      "editingEmpty": "Your videos' editing has not been analysed yet."
+      "editingEmpty": "Your videos' editing has not been analysed yet.",
+      "visualTitle": "What is on screen",
+      "visualLen": "usually {s} s",
+      "visualByModel": "Recognised with {model} from {n} shots.",
+      "visualByRules": "Approximate (no image model) from {n} shots — it gets more accurate with the “Image recognition” model in AI settings."
     }
   },
   "settings": {
@@ -438,6 +442,13 @@
       "sourceNote": "You run the program from source code — update it with git (git pull) and scripts\\install.ps1.",
       "noAsset": "This release has no installer yet.",
       "privacy": "Checking connects only to GitHub (the public release list) and only when you click."
+    },
+    "roleNames": {
+      "fast": "Quick tasks (summaries, tags)",
+      "main": "Analysis and ideas",
+      "writer": "Writing scripts",
+      "embed": "Similarity search",
+      "vision": "Image recognition (optional)"
     }
   },
   "jobs": {
@@ -764,5 +775,58 @@
     "panel2": "If Creative Cloud refuses (the panel is not from Adobe Exchange), use the free UXP Developer Tool: Add Plugin → pick manifest.json from the unzipped file → Load.",
     "panel3": "In Premiere Pro open Window → Extensions (UXP) → YTCreator. The YTCreator program must be running.",
     "panelDownload": "Download panel (.ccx)"
+  },
+  "shots": {
+    "talking_head": "talking head",
+    "screen_program": "program recording",
+    "web_page": "web page / article",
+    "graphic": "graphic / title card",
+    "photo": "photo / illustration",
+    "other": "other"
+  },
+  "broll": {
+    "title": "B-roll",
+    "intro": "Graphics, page screenshots and parts of source videos (always with a link to the video) go on track V2, plus places for your screen recordings — in your videos' rhythm. The XML downloaded again includes the b-roll.",
+    "plan": "Pick b-roll",
+    "replan": "Pick again",
+    "needsScript": "B-roll is picked for a script — this cut has none.",
+    "stats": "ready: {ready}, to do: {todo}",
+    "failed": "Could not pick b-roll.",
+    "rhythmStyle": "Rhythm of your videos: you talk about {head} s, b-roll about {broll} s.",
+    "rhythmDefault": "Default rhythm — analyse your editing style on “My channel” so the b-roll matches your videos.",
+    "approx": "Times are approximate (no speech recognition).",
+    "todoList": "To-do list",
+    "folder": "Folder with your recordings and pictures",
+    "folderPlaceholder": "e.g. D:\\Recordings\\video-12",
+    "chooseFolder": "Choose folder",
+    "attach": "Add my files",
+    "attached": "Files matched: {n}.",
+    "ready": "ready",
+    "todo": "to do",
+    "record": "Record",
+    "verify": "Check the numbers on the graphic — they are not in what you say.",
+    "kindLabel": "B-roll kind",
+    "anyKind": "another kind",
+    "redo": "Again",
+    "remove": "Remove b-roll",
+    "kind": {
+      "web_page": "Web page / article",
+      "graphic": "Graphic",
+      "screen_program": "Screen recording",
+      "photo": "Photo / illustration",
+      "video": "Source video"
+    },
+    "description": "Sources for the video description",
+    "descriptionHint": "You show parts of these materials — paste the links into your video description.",
+    "copy": "Copy",
+    "videoClip": "Clip from {at}",
+    "videoFrame": "Frame at {at}",
+    "moment": "Moment in the video (m:ss)",
+    "modeLabel": "Frame or clip",
+    "mode": {
+      "clip": "Clip",
+      "frame": "Frame"
+    },
+    "applyMoment": "Fetch this moment"
   }
 }

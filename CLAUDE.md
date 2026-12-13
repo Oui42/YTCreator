@@ -132,5 +132,13 @@ jako .ccx przez `GET /api/premiere/panel`), aktualizacje programu z wydań GitHu
 Testy: `tests/test_stage5*.py`, sztuczne nagrania z `tests/media_fixtures.py`. Nowe pliki danych dla spakowanego
 programu dopisuj do `datas` w `packaging/ytcreator.spec`.
 
+Etap 6 (w toku, 2026-12-13): rodzaje ujęć z filmów twórcy (`services/shot_types.py`, opcjonalna rola `Role.VISION`
+= Gemma 3 z profilu, `editing_style.visual`), plan przebitek (`agents/broll.py`, prompt `broll_planner.md`,
+`rough_cut.broll`, migracja 0007), grafiki (`services/graphics.py`), zrzuty stron przez Edge bez okna
+(`services/screenshots.py`, DevTools przez `websockets`, czysty profil; strony z weryfikacją człowieka nie są
+obchodzone), filmy ze źródeł jako kadr/wycinek zawsze z linkiem (`services/video_sources.py`, decyzja twórcy),
+V2/V3 w XML (`xmeml.Overlay.layer`), sekcja „Przebitki” w karcie montażu. Testy:
+`tests/test_stage6.py` (Edge i LLM podmienione). Wstępny montaż zapisuje słowa na osi po montażu (`result.words`).
+
 Dane w trakcie developmentu: `./.data/` (ustawione w `backend/.env`, plik poza repo; wzór w `.env.example`).
 Migracje: `backend/app/db/migrations/versions/` (alembic, uruchamiane automatycznie przy starcie).

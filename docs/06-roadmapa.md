@@ -91,12 +91,12 @@ Zakres ustalony z użytkownikiem 2026-12-13.
 - [x] Aktualizacje programu: sprawdzanie najnowszego wydania na GitHubie (na kliknięcie), pobranie instalatora
       z postępem i uruchomienie go (`services/app_update.py`, Ustawienia → Aplikacja)
 
-### Etap 6 — Przebitki i grafiki wzorowane na filmach kanału (plan, 2026-12-13)
+### Etap 6 — Przebitki i grafiki wzorowane na filmach kanału (w toku, 2026-12-13; 6a–6f zrobione, 6b i 6g częściowo)
 Prośba użytkownika z 2026-12-13: film składany przez program ma wyglądać jak dotychczasowe filmy kanału —
 „gadająca głowa” przeplatana przebitkami z innych źródeł (zrzuty stron z informacją, wycinki artykułów,
 infografiki, fragmenty programów), zawsze dotyczącymi **aktualnie omawianego fragmentu**, różnorodnie i ciekawie.
 Działa już z obecnym wstępnym montażem (twórca nagrywa się sam); Etap 7 (lektor, avatar) tylko z niego korzysta.
-**Nic jeszcze nie zaimplementowano** — to plan do akceptacji.
+Start 2026-12-13 (decyzja użytkownika: „Przejdź do Etapu 6”).
 
 Zasady etapu:
 - Wzorzec to filmy twórcy, nie szablon z programu: proporcje rodzajów ujęć, długość przebitek, odstępy między
@@ -109,46 +109,68 @@ Zasady etapu:
   model wizyjny tylko do analizy stylu i z zapasową ścieżką bez niego (CPU).
 
 Kroki:
-- [ ] **6a. Styl wizualny kanału.** Rozszerzenie analizy stylu montażu: dla każdego ujęcia (cięcia już są
+- [x] **6a. Styl wizualny kanału.** Rozszerzenie analizy stylu montażu: dla każdego ujęcia (cięcia już są
       wykrywane) jedna klatka kluczowa → rodzaj ujęcia: gadająca głowa, nagranie ekranu/programu, zrzut strony lub
       artykułu, grafika/plansza, zdjęcie/ilustracja, inne. Klasyfikacja małym modelem wizyjnym w Ollamie (rodzina
       Qwen-VL / Gemma 3 z obrazem — wybór przy implementacji, przez profil sprzętowy), bez modelu — heurystyki
       (wykrywanie twarzy, gęstość krawędzi i tekstu, ruch). Wynik w `editing_style.visual`: udział rodzajów,
       typowa długość każdego, jak długo trwa „głowa” przed przebitką, typowe sekwencje (np. głowa → zrzut → głowa),
       czy przebitki są na pełny ekran czy jako okienko (obraz w obrazie). Pokazane na „Mój kanał” → Styl montażu.
-- [ ] **6b. Materiały do omawianego fragmentu.** Dla każdej sekcji i wskazówki „[EKRAN]” scenariusza program zbiera
+      *Zrobione:* rola „Rozpoznawanie obrazów” (`gemma3` z profilu, opcjonalna), `services/shot_types.py`, prompt
+      `shot_classifier.md`; dodatkowo długość całej serii przebitek (`broll_run_s`). Na kanale testowym (121 ujęć,
+      `gemma3:12b`): grafiki 43%, głowa 27%, strony 13%, zdjęcia 10%; głowa ok. 9,6 s, ujęcie przebitki ok. 2,9 s,
+      seria ok. 27 s. Ok. 3 s na klatkę na RTX 5070.
+- [ ] (częściowo) **6b. Materiały do omawianego fragmentu.** Dla każdej sekcji i wskazówki „[EKRAN]” scenariusza program zbiera
       kandydatów: źródła sekcji (przypisy [n]), materiały z analizy pasujące tematem (embeddingi treści sekcji vs
       streszczenia), oficjalne strony i listy zmian produktów, nagrania ekranu twórcy, obrazy z generatora.
       Kandydat zawsze ma link i powód dopasowania.
-- [ ] **6c. Plan przebitek.** Na osi czasu wstępnego montażu program rozmieszcza przebitki tak, by odtworzyć styl
+      *Zrobione:* lista „Źródła” scenariusza (z poprawkami twórcy) i przypisy `[n]` zdań, wskazówki „[EKRAN]”,
+      obrazy z generatora (gdy zainstalowany). *Nie zrobione:* dopasowanie materiałów z analizy po embeddingach,
+      oficjalne strony i listy zmian produktów spoza listy źródeł.
+- [x] **6c. Plan przebitek.** Na osi czasu wstępnego montażu program rozmieszcza przebitki tak, by odtworzyć styl
       z 6a (gęstość, długości, sekwencje, szybszy początek) i pilnować różnorodności: nie ten sam rodzaj dwa razy
       z rzędu, rotacja rodzajów, przebitka zawsze w obrębie zdania, którego dotyczy (czasy słów z rozpoznawania
       mowy; bez niego — przybliżenie). LLM tylko wybiera rodzaj i wypełnia opis elementu (schemat Pydantic),
       reguły rozmieszczenia są deterministyczne. Ekran „Montaż” → „Przebitki”: lista z miniaturami, zamiana
       kandydata, usunięcie, przesunięcie, „wygeneruj ponownie” dla jednej pozycji.
-- [ ] **6d. Infografiki i plansze.** Renderer w kolorach kanału (palety z miniatur, z możliwością własnych):
+      *Zrobione:* `agents/broll.py`, prompt `broll_planner.md`, sekcja „Przebitki” w karcie montażu (zmiana rodzaju +
+      „Od nowa”, usuwanie). Zmiana reguły: ten sam rodzaj najwyżej 2× z rzędu (kanał testowy ma 89% grafik wśród
+      przebitek). *Nie zrobione:* przesuwanie pozycji w programie (robi się to w Premiere).
+- [x] **6d. Infografiki i plansze.** Renderer w kolorach kanału (palety z miniatur, z możliwością własnych):
       duża liczba, porównanie A vs B, lista kroków, wykres słupkowy/kołowy, oś czasu, cytat, podpis osoby/programu,
       plansza sekcji. PNG z przezroczystością 1920×1080; później krótka animacja wejścia/wyjścia (wideo z kanałem
-      alfa).
-- [ ] **6e. Zrzuty stron i wycinki artykułów.** Strona źródła otwierana w ukrytym oknie WebView2 → zrzut, kadr
+      alfa). *Zrobione:* `services/graphics.py` (bez wykresu kołowego i animacji — później).
+- [x] **6e. Zrzuty stron i wycinki artykułów.** Strona źródła otwierana w ukrytym oknie WebView2 → zrzut, kadr
       na nagłówek albo zdanie (szukane w tekście strony), zaznaczenie „markerem”, opcjonalny styl wycinka z cieniem,
       pasek z nazwą i adresem strony. Banery cookies: próba zamknięcia „odrzuć”, inaczej pozycja trafia na listę
       „do zrobienia ręcznie” (tak samo płatne artykuły i blokady). Krótki fragment z podanym źródłem (prawo cytatu).
-- [ ] **6f. Nagrania ekranu twórcy.** Ze wskazówek o programach (Blender, Photoshop…) lista nagrań do zrobienia
+      *Zrobione:* `services/screenshots.py` — Edge bez okna przez DevTools zamiast ukrytego WebView2 (patrz dziennik);
+      fraza znaleziona → wycinek na rozmytej stronie, inaczej cała strona; zawsze pasek źródła u dołu.
+      Filmy ze źródeł (`services/video_sources.py`, decyzja twórcy): kadr albo wycinek z linkiem do filmu,
+      moment z rozdziału / najczęściej odtwarzanego fragmentu, zmiana momentu i formy w karcie przebitki.
+- [x] **6f. Nagrania ekranu twórcy.** Ze wskazówek o programach (Blender, Photoshop…) lista nagrań do zrobienia
       z nazwami plików i opisem; po nagraniu twórca wskazuje folder, program dopasowuje pliki po nazwie i długości,
-      przycina do długości przebitki.
-- [ ] **6g. Złożenie w Premiere.** V1 nagranie twórcy, V2 przebitki (pełny ekran albo okienko wg stylu kanału),
+      przycina do długości przebitki. *Zrobione:* „Lista do zrobienia” (.md) z nazwami `przebitka-NN-….mp4`,
+      „Dodaj moje pliki”: po numerze w nazwie (także własne obrazy do pozycji „do zrobienia”), pozostałe nagrania
+      po kolei; krótsze nagranie skraca przebitkę.
+- [ ] (częściowo) **6g. Złożenie w Premiere.** V1 nagranie twórcy, V2 przebitki (pełny ekran albo okienko wg stylu kanału),
       powolny najazd/przesuw na zrzutach i grafikach (efekt Basic Motion w XML), znaczniki ze źródłami; lista
       ujęć z linkami do źródeł (do opisu filmu). Panel Premiere pokazuje przebitki i pozwala podmienić element.
-- [ ] (dodatek) **6h. Przebitki z Blendera.** Blender sterowany skryptem Pythona bez okna renderuje proste ujęcia
+      *Zrobione:* V2 w XML (obrazy z Basic Motion, nagrania bez dźwięku), znaczniki „Przebitka N” z adresem.
+      *Nie zrobione:* okienko (obraz w obrazie — kanał testowy go nie używa), lista przebitek w panelu Premiere,
+      sprawdzenie importu w prawdziwym Premiere.
+- [ ] (dodatek, odłożone) **6h. Przebitki z Blendera.** Blender sterowany skryptem Pythona bez okna renderuje proste ujęcia
       (obrót modelu, porównanie materiałów/oświetlenia) na podstawie opisu ze scenariusza — tylko gdy Blender jest
       zainstalowany; osobne, ambitniejsze zadanie.
 
 Czego program celowo nie robi: nie pobiera fragmentów cudzych filmów z YouTube (regulamin YouTube, roszczenia
 praw autorskich) — zamiast tego oficjalne materiały prasowe, strony produktów i nagrania twórcy.
 
-Otwarte przed startem: który model wizyjny daje sensowną klasyfikację na 12 GB i na CPU; czy WebView2 w
-programie pozwala robić zrzuty w tle bez pokazywania okna; jak twórca chce oznaczać źródła na ekranie.
+Ustalone przy starcie (2026-12-13):
+- Źródło na przebitce: **mały pasek u dołu** (nazwa/adres strony), półprzezroczysty, w lewym dolnym rogu.
+- Model wizyjny: rola „Rozpoznawanie obrazów” (opcjonalna) = model Gemma 3 z profilu (`gemma3:4b` / `12b` /
+  `27b` — ten sam co do pisania, więc zwykle nic nie trzeba pobierać); bez niego reguły na statystykach obrazu.
+- 6h (Blender) odłożone — twórca na razie nie nagrywa o Blenderze; może później inne programy (nieustalone).
 
 ### Etap 7 — Film z AI: lektor, avatar, złożenie (plan, rozpoznanie 2026-12-13)
 Pomysł użytkownika z 2026-12-13: film na podstawie scenariusza, z głosem opartym na dotychczasowych filmach
@@ -258,6 +280,13 @@ czy twórca ma kilka minut statycznego materiału do ust; jak długo ma trwać p
 | 2026-12-13 | Nowy Etap 6 (przebitki i grafiki wg stylu kanału) przed lektorem i avatarem; dotychczasowy Etap 6 → Etap 7 | Przebitki nie zależą od avatara, działają z obecnym wstępnym montażem i dają pożytek od razu |
 | 2026-12-13 | Etap 6 (plan): rodzaje i proporcje przebitek liczone z filmów twórcy (klatki kluczowe ujęć, model wizyjny z zapasem heurystycznym), rozmieszczenie regułami, LLM tylko wybiera rodzaj i wypełnia opis | Film ma przypominać kanał, nie szablon; małe modele nie powinny same układać osi czasu (zasada „pipeline, nie wolni agenci”) |
 | 2026-12-13 | Etap 6 (plan): bez fragmentów cudzych filmów z YouTube; zrzuty stron tylko z krótkim fragmentem i podanym źródłem | Regulamin YouTube i prawa autorskie; prawo cytatu wymaga źródła i celu (komentarz) |
+| 2026-12-13 | Etap 6: rola „Rozpoznawanie obrazów” opcjonalna, domyślnie Gemma 3 z profilu (ta sama co do pisania) | Nic nowego do pobrania na większości profili; program działa bez niej (reguły), więc nie blokuje „AI gotowe” |
+| 2026-12-13 | Etap 6: zrzuty stron przez Microsoft Edge bez okna (DevTools) zamiast ukrytego okna WebView2 | Ten sam silnik, ale działa w tle, poza programem okienkowym (tryb deweloperski, zadania) i zawsze na czystym profilu bez ciasteczek użytkownika |
+| 2026-12-13 | Etap 6: strony sprawdzające „czy jesteś człowiekiem”, płatne i zablokowane nie są obchodzone; strony z filmami (YouTube itp.) nie są fotografowane jak strony | Uczciwość wobec stron; takie pozycje trafiają na listę „do zrobienia ręcznie” |
+| 2026-12-13 | Etap 6 (zmiana decyzji twórcy): filmy ze źródeł scenariusza **mogą** być przebitką — kadr (krótkie miejsce) albo wycinek bez dźwięku — zawsze z linkiem do filmu na ekranie (pasek „kanał · youtu.be/…”, przy wycinku na V3) i na liście „Źródła do opisu filmu”; zastępuje wcześniejsze „bez fragmentów cudzych filmów” | Decyzja użytkownika: fragment z podanym źródłem w celu omówienia (prawo cytatu). Tylko filmy z listy „Źródła”, moment z rozdziału wybranego przez model albo z „najczęściej odtwarzanych” fragmentów, z pominięciem wstępu i końcówki |
+| 2026-12-13 | Etap 6: film ze źródeł pobierany raz na montaż jako sam obraz H.264 MP4 (≥720p przy ≤30 kl./s, inaczej do 1080p), bez przycinania; początek wycinka podany w XML | Bez ffmpeg (jeden strumień, bez łączenia); Premiere czyta H.264; twórca może w Premiere przesunąć wycinek po całym filmie |
+| 2026-12-13 | Etap 6: rytm przebitek jako „głowa” → seria przebitek (mediana z kanału) pocięta na ujęcia o długości z kanału; ten sam rodzaj najwyżej 2× z rzędu | Kanał testowy: seria ok. 27 s z ujęć po ok. 3 s; pojedyncza przebitka po każdej „głowie” dawała 23% przebitek zamiast ok. 70% |
+| 2026-12-13 | Etap 6: wykres / duża liczba / oś czasu z liczbami, których prowadzący nie mówi, zamieniane na cytat zdania; inne grafiki z takimi liczbami — „sprawdź liczby” | Mały model wymyślał wartości wykresów; zasada nr 5 — bez zmyślonych faktów |
 | 2026-12-13 | Etap 7 (plan): avatar przez synchronizację ust na prawdziwym nagraniu twórcy, nie generowanie postaci od zera | Mieści się w 12 GB i wygląda naturalnie; modele „od zera” są na tym sprzęcie bardzo wolne i niepewne |
 | 2026-12-13 | Etap 7 (plan): klonowanie głosu/twarzy tylko po nagraniu zgody i porównaniu głosu z próbką | Program przyjmuje link do dowolnego kanału — bez tego dałoby się klonować cudze głosy (deepfake) |
 | 2026-12-13 | Etap 7 (plan): tylko modele z licencją pozwalającą na użytek komercyjny (XTTS-v2 odpada) | Twórcy zarabiają na kanałach; licencja niekomercyjna obejmuje też wygenerowany dźwięk |

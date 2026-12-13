@@ -86,13 +86,20 @@ async def chat_json[T: BaseModel](
     schema: type[T],
     temperature: float = 0.2,
     max_tokens: int | None = None,
+    images: list[str] | None = None,
 ) -> tuple[T, str]:
-    """Ask for JSON matching `schema`. One retry with the validation error. Returns (result, model)."""
+    """Ask for JSON matching `schema`. One retry with the validation error. Returns (result, model).
+
+    `images` (base64 PNG/JPEG) go with the user message — only for vision models (Role.VISION).
+    """
     rm = role_model(role)
     options: dict[str, Any] = {"temperature": temperature, "num_ctx": rm.num_ctx}
     if max_tokens:
         options["num_predict"] = max_tokens
-    messages = [{"role": "system", "content": prompt.system}, {"role": "user", "content": prompt.user}]
+    user: dict[str, Any] = {"role": "user", "content": prompt.user}
+    if images:
+        user["images"] = images
+    messages: list[dict[str, Any]] = [{"role": "system", "content": prompt.system}, user]
     last_error = ""
     for attempt in range(2):
         start = time.perf_counter()

@@ -44,9 +44,21 @@ klucza program wraca do ścieżki bez klucza.
 - Styl montażu (etap 5, na kliknięcie): z kilku **własnych** filmów twórcy pobierany jest mały strumień obrazu
   (240p, bez dźwięku) i osobno dźwięku; YouTube podaje je osobno i bywa, że odmawia jednego formatu (HTTP 403),
   więc program próbuje kolejnych (najpierw HLS). Pliki są w katalogu tymczasowym i kasowane po analizie.
+- Styl wizualny (etap 6): z tych samych pobranych plików program wyciąga po jednej klatce na ujęcie (do 40 na
+  film) i rozpoznaje rodzaj ujęcia lokalnym modelem z obrazem; klatki nie są zapisywane na dysku.
+- Zrzuty stron do przebitek (etap 6, na kliknięcie „Dobierz przebitki”): tylko strony z listy „Źródła” danego
+  scenariusza (bez stron z filmami — YouTube, Vimeo, TikTok), w ukrytym Edge na czystym, tymczasowym profilu.
+  Baner cookies: program klika „odrzuć / tylko niezbędne”, jeśli go znajdzie, i ukrywa pozostałe nakładki.
+  Strony, które sprawdzają, czy odwiedza je człowiek, oraz płatne lub zablokowane strony **nie są obchodzone** —
+  trafiają na listę „do zrobienia ręcznie”. Na zrzucie zawsze pasek z nazwą i adresem strony (prawo cytatu).
+- Filmy ze źródeł jako przebitki (etap 6, decyzja twórcy): tylko filmy z listy „Źródła” scenariusza. yt-dlp
+  pobiera metadane (tytuł, kanał, rozdziały, „najczęściej odtwarzane” fragmenty), a sam obraz (H.264 MP4, bez
+  dźwięku) raz na montaż do `<dane>/broll/<id>/videos/`; kasowany razem z montażem. Na ekranie zawsze pasek
+  „kanał · youtu.be/…”, a linki trafiają na listę „Źródła do opisu filmu”.
 - GitHub (etap 5): publiczna lista wydań `Oui42/YTCreator` — tylko po kliknięciu „Sprawdź aktualizacje”.
-- Szanować ToS: tylko dane publiczne, umiarkowane tempo, bez pobierania wideo (audio wyłącznie do lokalnej
-  transkrypcji, opcjonalnie, z wyłącznikiem). Transkrypcje służą do analizy, scenariusze nie mogą kopiować
+- Szanować ToS: tylko dane publiczne, umiarkowane tempo; wideo pobierane tylko do analizy stylu własnych filmów
+  twórcy i do przebitek z filmów, które sam podał w źródłach (z linkiem); audio wyłącznie do lokalnej
+  transkrypcji, opcjonalnie, z wyłącznikiem. Transkrypcje służą do analizy, scenariusze nie mogą kopiować
   cudzych tekstów — prompt pisarza wymaga własnych sformułowań.
 
 ## Odkrywanie źródeł (domyślna ścieżka)

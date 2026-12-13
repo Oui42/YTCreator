@@ -18,13 +18,17 @@ class Role(StrEnum):
     MAIN = "main"
     WRITER = "writer"
     EMBED = "embed"
+    VISION = "vision"  # looks at video frames (shot types); optional
 
+
+OPTIONAL_ROLES: frozenset[Role] = frozenset({Role.VISION})  # the program works without them
 
 ROLE_LABELS_PL: dict[Role, str] = {
     Role.FAST: "Szybkie zadania (streszczenia, tagi)",
     Role.MAIN: "Analiza i pomysły",
     Role.WRITER: "Pisanie scenariuszy",
     Role.EMBED: "Wyszukiwanie podobieństw",
+    Role.VISION: "Rozpoznawanie obrazów (opcjonalne)",
 }
 
 
@@ -82,6 +86,7 @@ PROFILES: list[HardwareProfile] = [
             Role.MAIN: "qwen3:4b",
             Role.WRITER: "gemma3:4b",
             Role.EMBED: "bge-m3",
+            Role.VISION: "gemma3:4b",
         },
         num_ctx=4096,
         llm_parallel=1,
@@ -93,7 +98,13 @@ PROFILES: list[HardwareProfile] = [
         description_pl="Karta graficzna 6–8 GB albo procesor z 32 GB RAM.",
         speed_pl="średnia",
         quality_pl="dobra",
-        models={Role.FAST: "qwen3:4b", Role.MAIN: "qwen3:8b", Role.WRITER: "qwen3:8b", Role.EMBED: "bge-m3"},
+        models={
+            Role.FAST: "qwen3:4b",
+            Role.MAIN: "qwen3:8b",
+            Role.WRITER: "qwen3:8b",
+            Role.EMBED: "bge-m3",
+            Role.VISION: "gemma3:4b",
+        },
         num_ctx=8192,
         llm_parallel=1,
         max_transcripts_per_run=15,
@@ -109,6 +120,7 @@ PROFILES: list[HardwareProfile] = [
             Role.MAIN: "qwen3:14b",
             Role.WRITER: "gemma3:12b",
             Role.EMBED: "bge-m3",
+            Role.VISION: "gemma3:12b",
         },
         num_ctx=8192,
         llm_parallel=1,
@@ -125,6 +137,7 @@ PROFILES: list[HardwareProfile] = [
             Role.MAIN: "qwen3:30b-a3b",
             Role.WRITER: "gemma3:27b",
             Role.EMBED: "bge-m3",
+            Role.VISION: "gemma3:27b",
         },
         num_ctx=16384,
         llm_parallel=2,
@@ -141,6 +154,7 @@ PROFILES: list[HardwareProfile] = [
             Role.MAIN: "qwen3:32b",
             Role.WRITER: "gemma3:27b",
             Role.EMBED: "bge-m3",
+            Role.VISION: "gemma3:27b",
         },
         num_ctx=32768,
         llm_parallel=2,

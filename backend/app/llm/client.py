@@ -116,7 +116,7 @@ class OllamaClient:
     async def chat(
         self,
         model: str,
-        messages: list[dict[str, str]],
+        messages: list[dict[str, Any]],
         options: dict[str, Any] | None = None,
         format: dict[str, Any] | str | None = None,  # noqa: A002 — Ollama's parameter name
         think: bool | None = False,

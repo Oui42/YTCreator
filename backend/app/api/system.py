@@ -18,7 +18,7 @@ from app.core.config import get_settings
 from app.core.hardware import detect_hardware
 from app.db.session import get_session
 from app.llm.client import OllamaClient, OllamaError, start_ollama_server
-from app.llm.profiles import MODEL_CATALOG, PROFILES, ROLE_LABELS_PL, Role, normalize_tag
+from app.llm.profiles import MODEL_CATALOG, OPTIONAL_ROLES, PROFILES, ROLE_LABELS_PL, Role, normalize_tag
 from app.services.ai_config import KEY_BENCHMARKS, load_ai_config, save_ai_config
 from app.services.settings_store import get_value, set_value
 
@@ -68,6 +68,7 @@ async def ai_status(session: SessionDep, ollama: OllamaDep) -> dict[str, Any]:
                 "label": ROLE_LABELS_PL[role],
                 "model": tag,
                 "custom": role in cfg.overridden,
+                "optional": role in OPTIONAL_ROLES,
                 "installed": local is not None,
                 "size_gb": round(local["size"] / 1024**3, 1) if local else (info.size_gb if info else None),
                 "note": info.note_pl if info else None,

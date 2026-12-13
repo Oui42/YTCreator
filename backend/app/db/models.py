@@ -239,7 +239,8 @@ class RoughCut(SQLModel, table=True):
     status: str = "processing"  # processing | done | failed
     settings: dict[str, Any] = JsonCol(dict)  # max_pause, padding, remove_retakes
     media: dict[str, Any] = JsonCol(dict)  # fps, width, height, duration, sample_rate
-    result: dict[str, Any] = JsonCol(dict)  # keep segments, removed, markers, shots, stats
+    result: dict[str, Any] = JsonCol(dict)  # keep segments, removed, markers, shots, words, stats
+    broll: dict[str, Any] = JsonCol(dict)  # b-roll plan (stage 6): status, items, recordings folder
     xml_path: str = ""
     created_at: datetime = Field(default_factory=utcnow)
 

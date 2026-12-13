@@ -111,6 +111,14 @@ potem materiały źródłowe. Status sprzętu/modelu w rogu (zielony/żółty/cz
   (≈ = przybliżone), „Pobierz dla Premiere (XML)”, „Lista ujęć” (.md), usuwanie.
 - Instrukcja importu w Premiere i pobranie panelu YTCreator (.ccx) z instrukcją instalacji.
 - Edytor scenariusza ma przycisk „Wstępny montaż” (otwiera ekran z wybranym scenariuszem).
+- **Przebitki (etap 6)** — sekcja w karcie montażu ze scenariuszem: „Dobierz przebitki” / „Dobierz od nowa”
+  (postęp, anulowanie), informacja o rytmie („mówisz ok. X s, przebitka ok. Y s” albo zachęta do analizy stylu),
+  siatka kart: podgląd (kliknięcie → pełny obraz), czas i długość (≈ przybliżone), plakietka „gotowe” /
+  „do zrobienia”, rodzaj i opis, zdanie prowadzącego, źródło (link), „sprawdź liczby”, co nagrać i nazwa pliku;
+  akcje: wybór rodzaju + „Od nowa” (jedna pozycja), usuń; przy filmie ze źródła: moment (m:ss), „Wycinek” /
+  „Kadr”, „Pobierz ten moment”. Nad kartami blok „Źródła do opisu filmu” z przyciskiem „Kopiuj”. „Lista do zrobienia” (.md) i folder z własnymi plikami
+  („Wybierz folder” w programie okienkowym, „Dodaj moje pliki”: pliki `przebitka-NN…` po numerze, pozostałe
+  nagrania po kolei). Pobrany ponownie XML zawiera przebitki na V2.
 
 ### Wiele kanałów (etap 2)
 - Przełącznik kanału na górze menu (avatar + nazwa); lista kanałów, „Dodaj kanał”, „Zarządzaj kanałami”.
@@ -140,6 +148,9 @@ potem materiały źródłowe. Status sprzętu/modelu w rogu (zielony/żółty/cz
 - Lista filmów z wynikami względem średniej kanału. Przycisk „Synchronizuj kanał”.
 - **Styl montażu (etap 5):** „Przeanalizuj montaż” → opis tempa i 4 liczby (średnie ujęcie, cięcia na minutę,
   typowa pauza, udział mowy) z listą filmów, z których policzono.
+- **Co jest na ekranie (etap 6):** opis i pasek udziałów rodzajów ujęć (gadająca głowa, nagranie programu,
+  strona / artykuł, grafika, zdjęcie) z typową długością; informacja, czy rozpoznał model, czy reguły
+  (z podpowiedzią o modelu „Rozpoznawanie obrazów”).
 
 ### Ustawienia (zakładki)
 - **Kanał:** link, tematyka, podtematy, słowa kluczowe, ulubione formaty (z wagami), języki wyszukiwania,
@@ -149,7 +160,8 @@ potem materiały źródłowe. Status sprzętu/modelu w rogu (zielony/żółty/cz
   ocena + uzasadnienie, status ostatniego pobrania (✓/⚠). Przyciski: „Szukaj nowych źródeł teraz”,
   „+ Dodaj ręcznie” (RSS, subreddit, fraza YouTube, kanał YouTube).
 - **AI i sprzęt:** wykryty sprzęt, profil (z opisem w prostych słowach: „Szybkość: średnia, Jakość: wysoka”),
-  modele per rola (zaawansowane), pobieranie modeli z postępem, test wydajności.
+  modele per rola (zaawansowane), pobieranie modeli z postępem, test wydajności. Rola „Rozpoznawanie obrazów
+  (opcjonalne)” nie wlicza się do „brakujących modeli”.
 - **Harmonogram:** automatyczna analiza (wył./codziennie o…, z datą następnej), limit czasu analizy (dotyczy też ręcznej).
 - **YouTube API:** klucz (opcjonalny, pole hasła, „Sprawdź i zapisz”, „Usuń klucz”), pasek zużycia limitu dziś,
   własny dzienny limit programu.

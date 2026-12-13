@@ -13,12 +13,17 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+import httpx
 from sqlmodel import Session, col, select
 
 from app.core.jobs import JobContext
 from app.db.models import ChannelProfile, OwnVideo, utcnow
 from app.db.session import get_engine
+from app.llm.client import OllamaError
+from app.llm.profiles import Role
+from app.llm.service import chat_json, client, render_prompt, role_model
 from app.services import media_analysis as ma
+from app.services import shot_types as st
 
 log = logging.getLogger("ytcreator.editing")
 
@@ -79,6 +84,7 @@ def measure(path: Path, audio: Path | None = None, max_seconds: float = ANALYSE_
     hook = [c for c in cuts if c <= HOOK_S]
     minutes = max(analysed / 60, 1e-6)
     return {
+        "_cuts": cuts,  # taken out before saving; used for shot types
         "seconds": round(analysed, 1),
         "cuts": len(cuts),
         "avg_shot_s": round(analysed / (len(cuts) + 1), 2),
@@ -132,6 +138,37 @@ def describe(s: dict[str, Any]) -> str:
     return " ".join(parts)
 
 
+async def vision_model() -> str | None:
+    """The vision model's tag when it is installed in Ollama, else None (shot types then come from rules)."""
+    tag = role_model(Role.VISION).model
+    try:
+        installed = {m["name"] for m in await client().list_models()}
+    except Exception:  # noqa: BLE001 — Ollama off: rules
+        return None
+    base = tag if ":" in tag else f"{tag}:latest"
+    return tag if tag in installed or base in installed else None
+
+
+async def label_shots(
+    ctx: JobContext, shots: list[st.Shot], model: str | None, title: str, frac: float = 0.0
+) -> None:
+    """Vision model labels every key frame; frames it fails on keep the rules' answer."""
+    if model is None or not shots:
+        return
+    prompt = render_prompt("shot_classifier")
+    async with ctx.llm():
+        for i, shot in enumerate(shots):
+            ctx.progress(frac, f"Rozpoznaję ujęcia: {title[:40]}… {i + 1}/{len(shots)}")
+            try:
+                label, _ = await chat_json(
+                    Role.VISION, prompt, st.ShotLabel, temperature=0.0, images=[shot.jpeg_b64]
+                )
+            except (OllamaError, httpx.HTTPError, ValueError) as exc:  # one bad frame must not stop it
+                log.warning("Rozpoznawanie ujęcia: %s", exc)
+                continue
+            shot.kind, shot.pip, shot.note, shot.method = label.kind, label.pip, label.note, "vision"
+
+
 async def analyze_editing_style(ctx: JobContext, profile_id: int) -> dict[str, Any]:
     with Session(get_engine()) as s:
         rows = s.exec(
@@ -144,22 +181,31 @@ async def analyze_editing_style(ctx: JobContext, profile_id: int) -> dict[str, A
         videos = [(v.youtube_id, v.title) for v in rows]
     if not videos:
         raise ValueError("Nie znalazłem Twoich filmów do analizy — najpierw przeanalizuj kanał.")
+    model = await vision_model()
     results: list[dict[str, Any]] = []
+    labelled: list[list[st.Shot]] = []
     for i, (vid, title) in enumerate(videos):
-        ctx.progress(0.05 + 0.9 * i / len(videos), f"Analizuję montaż: {title[:60]}…", force=True)
+        frac = 0.05 + 0.9 * i / len(videos)
+        ctx.progress(frac, f"Analizuję montaż: {title[:60]}…", force=True)
         with tempfile.TemporaryDirectory(prefix="ytc-edit-") as tmp:
             try:
                 files = await asyncio.to_thread(fetch, vid, Path(tmp))
                 if files is None:
                     continue
                 stats = await asyncio.to_thread(measure, *files)
+                bounds = st.sample(st.shot_bounds(stats.pop("_cuts"), stats["seconds"]))
+                shots = await asyncio.to_thread(st.keyframes, files[0], bounds)
             except Exception as exc:  # noqa: BLE001 — one failed video must not stop the others
                 log.warning("Analiza montażu %s: %s", vid, exc)
                 continue
-        results.append({"youtube_id": vid, "title": title, **stats})
+        await label_shots(ctx, shots, model, title, frac)
+        labelled.append(shots)
+        results.append({"youtube_id": vid, "title": title, **stats, "shots": [s.to_dict() for s in shots]})
     if not results:
         raise ValueError("Nie udało się pobrać żadnego z Twoich filmów — spróbuj później.")
-    summary = summarize(results) | {"videos": results, "analyzed_at": utcnow().isoformat()}
+    vision_used = any(s.method == "vision" for v in labelled for s in v)
+    visual = st.aggregate(labelled, "vision" if vision_used else "rules", model if vision_used else None)
+    summary = summarize(results) | {"videos": results, "visual": visual, "analyzed_at": utcnow().isoformat()}
     with Session(get_engine()) as s:
         profile = s.get(ChannelProfile, profile_id)
         assert profile is not None

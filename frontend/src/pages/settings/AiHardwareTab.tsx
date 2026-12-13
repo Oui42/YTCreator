@@ -264,8 +264,9 @@ export function ModelsSection({ status }: { status: AiStatus }) {
     await qc.invalidateQueries({ queryKey: queryKeys.ai });
   }
 
-  const missing = [...new Set(status.roles.filter((r) => !r.installed).map((r) => r.model))];
-  const missingSize = status.roles
+  const required = status.roles.filter((r) => !r.optional || r.installed);
+  const missing = [...new Set(required.filter((r) => !r.installed).map((r) => r.model))];
+  const missingSize = required
     .filter((r, i, arr) => !r.installed && arr.findIndex((x) => x.model === r.model) === i)
     .reduce((sum, r) => sum + (r.size_gb ?? 0), 0);
   const anyPulling = Object.values(pulls).some((p) => !p.error);
@@ -344,7 +345,7 @@ function ModelRow({
     <li className="py-4 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className="min-w-0 flex-1">
-          <div className="font-medium">{role.label}</div>
+          <div className="font-medium">{t(`settings.roleNames.${role.role}`)}</div>
           {!editing ? (
             <div className="mt-0.5 flex flex-wrap items-center gap-2 text-sm">
               <code className="rounded bg-zinc-100 px-1.5 py-0.5 text-[13px] dark:bg-zinc-800">{role.model}</code>
