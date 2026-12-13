@@ -237,3 +237,30 @@ class Job(SQLModel, table=True):
     created_at: datetime = Field(default_factory=utcnow)
     started_at: datetime | None = None
     finished_at: datetime | None = None
+
+
+class Trend(SQLModel, table=True):
+    """A cluster of materials about one topic with its recent dynamics (TrendAnalyst)."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    profile_id: int = Field(foreign_key="channel_profile.id", index=True)
+    run_id: int | None = Field(default=None, foreign_key="run.id")
+    label: str
+    description: str = TextCol(nullable=False)
+    why_now: str = TextCol(nullable=False)
+    direction: str = "flat"  # new | up | flat | down
+    score: float = 0.0
+    item_count: int = 0
+    recent_count: int = 0  # materials in the last 7 days
+    previous_avg: float = 0.0  # weekly average in the 3 weeks before
+    sources_count: int = 0
+    series: list[int] = JsonCol(list)  # materials per day, oldest first (TREND_DAYS long)
+    first_seen: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+class TrendItem(SQLModel, table=True):
+    __tablename__ = "trend_item"
+
+    trend_id: int = Field(foreign_key="trend.id", primary_key=True)
+    item_id: int = Field(foreign_key="item.id", primary_key=True)

@@ -18,6 +18,8 @@ from app.db.models import (
     Script,
     ScriptVersion,
     Source,
+    Trend,
+    TrendItem,
     VideoMeta,
 )
 from app.services.settings_store import get_value, set_value
@@ -62,7 +64,10 @@ def delete_profile(session: Session, profile_id: int) -> None:
     idea_ids = list(session.exec(select(Idea.id).where(Idea.profile_id == profile_id)))
     own_ids = list(session.exec(select(OwnVideo.id).where(OwnVideo.profile_id == profile_id)))
     script_ids = list(session.exec(select(Script.id).where(Script.profile_id == profile_id)))
+    trend_ids = list(session.exec(select(Trend.id).where(Trend.profile_id == profile_id)))
     stmts = [
+        delete(TrendItem).where(col(TrendItem.trend_id).in_(trend_ids)),
+        delete(Trend).where(col(Trend.profile_id) == profile_id),
         delete(ScriptVersion).where(col(ScriptVersion.script_id).in_(script_ids)),
         delete(Script).where(col(Script.profile_id) == profile_id),
         delete(IdeaSource).where(col(IdeaSource.idea_id).in_(idea_ids)),

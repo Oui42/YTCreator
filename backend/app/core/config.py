@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     host: str = "127.0.0.1"
     port: int = 8765
     ollama_url: str = "http://127.0.0.1:11434"
+    youtube_api_key: str | None = None  # optional; can also be set in Settings → YouTube API
     desktop_mode: bool = False  # set by the desktop shell (app.desktop)
     frontend_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
 

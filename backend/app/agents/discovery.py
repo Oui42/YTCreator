@@ -17,7 +17,7 @@ import numpy as np
 from pydantic import BaseModel, Field
 from sqlmodel import Session, col, select
 
-from app.collectors import catalog, web, youtube
+from app.collectors import catalog, web, youtube, youtube_api
 from app.core.jobs import JobContext
 from app.db.models import ChannelProfile, Item, ItemAnalysis, Source, VideoMeta, utcnow
 from app.db.session import get_engine
@@ -204,13 +204,29 @@ async def discover(ctx: JobContext, profile_id: int, start: float = 0.0, span: f
     candidates: dict[str, Candidate] = {}
     sem = asyncio.Semaphore(4)
 
+    # with the creator's YouTube API key the first searches use the API (recent videos only)
+    api_left = youtube_api.SEARCHES_PER_DISCOVERY if youtube_api.available() else 0
+
     async def run_search(lang: str, q: str) -> None:
+        nonlocal api_left
         async with sem:
-            try:
-                results = await asyncio.to_thread(youtube.search, q, RESULTS_PER_QUERY)
-            except Exception as exc:  # noqa: BLE001
-                log.warning("Wyszukiwanie '%s' nie powiodło się: %s", q, exc)
-                return
+            results: list[youtube.VideoEntry] | None = None
+            if api_left > 0:
+                api_left -= 1
+                try:
+                    results = await asyncio.to_thread(
+                        youtube_api.search, q, RESULTS_PER_QUERY, lang, utcnow() - timedelta(days=90)
+                    )
+                except youtube.YouTubeError as exc:
+                    log.info("YouTube API: %s", exc)
+                    if isinstance(exc, youtube_api.QuotaExceeded):
+                        api_left = 0
+            if results is None:
+                try:
+                    results = await asyncio.to_thread(youtube.search, q, RESULTS_PER_QUERY)
+                except Exception as exc:  # noqa: BLE001
+                    log.warning("Wyszukiwanie '%s' nie powiodło się: %s", q, exc)
+                    return
         for v in results:
             if not v.channel_id or v.channel_id == own_channel:
                 continue

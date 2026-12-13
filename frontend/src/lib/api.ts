@@ -99,7 +99,32 @@ export interface AppSettings {
   close_action: CloseAction;
 }
 
+export interface ScheduleSettings {
+  enabled: boolean;
+  time: string;
+  max_minutes: number;
+}
+
+export interface ScheduleInfo extends ScheduleSettings {
+  next_run: string | null;
+  queued: number;
+}
+
+export interface YouTubeApiInfo {
+  has_key: boolean;
+  key_hint: string | null;
+  from_env: boolean;
+  daily_limit: number;
+  used_today: number;
+}
+
 export const api = {
+  schedule: () => request<ScheduleInfo>("/api/schedule"),
+  saveSchedule: (body: ScheduleSettings) =>
+    request<ScheduleInfo>("/api/schedule", { method: "PUT", body: JSON.stringify(body) }),
+  youtubeApi: () => request<YouTubeApiInfo>("/api/youtube-api"),
+  saveYoutubeApi: (body: { key?: string | null; daily_limit: number }) =>
+    request<YouTubeApiInfo>("/api/youtube-api", { method: "PUT", body: JSON.stringify(body) }),
   health: () => request<{ status: string; version: string; desktop: boolean }>("/api/system/health"),
   appSettings: () => request<AppSettings>("/api/app/settings"),
   saveAppSettings: (body: AppSettings) =>
@@ -447,7 +472,39 @@ export async function assistStream(
   throw new ApiError("Odpowiedź AI urwała się", 500);
 }
 
+export type TrendDirection = "new" | "up" | "flat" | "down";
+
+export interface Trend {
+  id: number;
+  label: string;
+  description: string;
+  why_now: string;
+  direction: TrendDirection;
+  score: number;
+  item_count: number;
+  recent_count: number;
+  previous_avg: number;
+  sources_count: number;
+  series: number[];
+  first_seen: string;
+  updated_at: string;
+}
+
+export interface TrendWithExamples {
+  trend: Trend;
+  examples: Material[];
+}
+
+export interface TrendDetail {
+  trend: Trend;
+  materials: Material[];
+  ideas: IdeaWithSources[];
+}
+
 export const content = {
+  trends: () => request<TrendWithExamples[]>("/api/trends"),
+  trend: (id: number) => request<TrendDetail>(`/api/trends/${id}`),
+  refreshTrends: () => request<Job>("/api/trends/refresh", { method: "POST" }),
   profiles: () => request<ProfileSummary[]>("/api/profiles"),
   analyzeStyle: () => request<Job>("/api/profile/style", { method: "POST" }),
   activateProfile: (id: number) => request<{ ok: boolean }>(`/api/profiles/${id}/activate`, { method: "POST" }),

@@ -11,6 +11,7 @@ import numpy as np
 from pydantic import BaseModel, Field
 from sqlmodel import Session, col, select
 
+from app.agents import trends
 from app.agents.channel import FormatName
 from app.agents.discovery import fmt_views
 from app.core.jobs import JobContext
@@ -101,6 +102,7 @@ async def generate_ideas(
         assert profile is not None
         own = list(s.exec(select(OwnVideo).where(OwnVideo.profile_id == profile_id)))
         feedback = learn(s, profile_id)
+    in_trend = trends.trend_membership(profile_id)
     weights = format_weights(profile)
     used_formats = {v.format for v in own if v.format} | set(weights)
     favorite = [{"name": n, "weight": w} for n, w in sorted(weights.items(), key=lambda kv: -kv[1])] or [
@@ -122,6 +124,7 @@ async def generate_ideas(
                 "title": an.title_pl or item.title,
                 "stats": stats,
                 "summary": an.summary_pl[:400],
+                "trend": trends.describe(in_trend[item.id]) if item.id in in_trend else "",
             }
         )
     prompt = render_prompt(
@@ -221,6 +224,9 @@ async def generate_ideas(
             relevance = sum(an.relevance for _, an, _ in src_items) / len(src_items) / 100
             outliers = [m.outlier_score for _, _, m in src_items if m and m.outlier_score]
             trend = min(max(outliers, default=1.0) / 4, 1.0) if outliers else 0.4 + 0.1 * len(src_items)
+            trend = max(
+                [trend] + [trends.trend_strength(in_trend[i.id]) for i, _, _ in src_items if i.id in in_trend]
+            )
             fmt_fit = weights.get(draft.format, 0) / 3 if not draft.novelty else 0.5
             base_total = 0.4 * relevance + 0.25 * min(trend, 1.0) + 0.2 * (1 - max_own) + 0.15 * fmt_fit
             idea = Idea(

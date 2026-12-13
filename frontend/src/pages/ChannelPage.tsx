@@ -1,8 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { CheckCircle2, RefreshCw, Sparkles, Tv, Wand2 } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Link, useNavigate } from "react-router";
+import { useEffect, useState, type ReactNode } from "react";
+import { Link } from "react-router";
 import PageHeader from "../components/PageHeader";
 import { Badge, ChipsInput, ErrorNote, ExternalLink, ProgressBar, Spinner } from "../components/ui";
 import { t } from "../i18n";
@@ -10,26 +10,17 @@ import { content, type ChannelProfile, type FormatWeight, type ProfileResponse, 
 import { contentKeys, useActiveJob, useLastJob, useProfile } from "../lib/events";
 import { formatDuration, formatViews, timeAgo } from "../lib/format";
 
-export default function ChannelPage({ addNew = false }: { addNew?: boolean }) {
+export default function ChannelPage() {
   const { data, isLoading, error } = useProfile();
   const job = useActiveJob("channel");
-  const navigate = useNavigate();
-  const startedHere = useRef(false);
-
-  // after adding another channel, show its profile once the analysis finishes
-  useEffect(() => {
-    if (addNew && job) startedHere.current = true;
-    if (addNew && !job && startedHere.current) void navigate("/kanal", { replace: true });
-  }, [addNew, job, navigate]);
 
   if (isLoading) return <Spinner />;
   if (error) return <ErrorNote error={error} />;
-  if (addNew) return <AddChannel running={!!job} another={!!data?.profile} />;
   if (!data?.profile || (job && !data.profile.niche)) return <AddChannel running={!!job} />;
   return <ProfileView data={data} profile={data.profile} />;
 }
 
-function AddChannel({ running, another = false }: { running: boolean; another?: boolean }) {
+function AddChannel({ running }: { running: boolean }) {
   const [url, setUrl] = useState("");
   const job = useActiveJob("channel");
   const last = useLastJob("channel");
@@ -42,9 +33,8 @@ function AddChannel({ running, another = false }: { running: boolean; another?: 
         <div className="mb-4 inline-flex rounded-full bg-accent-50 p-3 text-accent-600 dark:bg-accent-600/15 dark:text-accent-100">
           <Tv className="h-6 w-6" aria-hidden />
         </div>
-        <h2 className="text-xl font-semibold">{t(another ? "pages.channel.addAnotherTitle" : "pages.channel.addTitle")}</h2>
+        <h2 className="text-xl font-semibold">{t("pages.channel.addTitle")}</h2>
         <p className="mt-2 muted">{t("pages.channel.addText")}</p>
-        {another && <p className="mt-2 text-sm muted">{t("pages.channel.addAnotherText")}</p>}
         <form
           className="mt-6 flex gap-2"
           onSubmit={(e) => {
@@ -94,11 +84,21 @@ function Field({ label, help, children }: { label: string; help?: string; childr
   );
 }
 
-function ProfileView({ data, profile }: { data: ProfileResponse; profile: ChannelProfile }) {
+/** The editable profile card; used on "Mój kanał" and in the first-run wizard. */
+export function ProfileEditor({
+  data,
+  profile,
+  confirmLabel,
+  onConfirmed,
+}: {
+  data: ProfileResponse;
+  profile: ChannelProfile;
+  confirmLabel?: string; // wizard: one button that saves and confirms the profile
+  onConfirmed?: () => void;
+}) {
   const qc = useQueryClient();
   const [form, setForm] = useState<ProfileUpdate>({});
   const [savedAt, setSavedAt] = useState<number | null>(null);
-  const reanalyzing = useActiveJob("channel");
   const merged = { ...profile, ...form } as ChannelProfile;
   const dirty = Object.keys(form).length > 0;
 
@@ -106,13 +106,13 @@ function ProfileView({ data, profile }: { data: ProfileResponse; profile: Channe
 
   const save = useMutation({
     mutationFn: (extra: ProfileUpdate) => content.updateProfile({ ...form, ...extra }),
-    onSuccess: (p) => {
+    onSuccess: (p, extra) => {
       qc.setQueryData<ProfileResponse>(contentKeys.profile, (old) => (old ? { ...old, profile: p } : old));
       setForm({});
       setSavedAt(Date.now());
+      if (extra.status === "active") onConfirmed?.();
     },
   });
-  const reanalyze = useMutation({ mutationFn: () => content.analyzeChannel(profile.channel_url ?? "") });
   const set = <K extends keyof ProfileUpdate>(key: K, value: ProfileUpdate[K]) => setForm((f) => ({ ...f, [key]: value }));
 
   const weights = new Map(merged.formats.map((f) => [f.name, f.weight]));
@@ -125,64 +125,6 @@ function ProfileView({ data, profile }: { data: ProfileResponse; profile: Channe
   const languageOptions = Object.entries(data.language_names).filter(([code]) => code !== profile.language);
 
   return (
-    <>
-      <PageHeader
-        title={t("pages.channel.title")}
-        subtitle={t("pages.channel.subtitle")}
-        action={
-          <button type="button" className="btn-secondary" disabled={!!reanalyzing} onClick={() => reanalyze.mutate()}>
-            {reanalyzing ? <Spinner /> : <RefreshCw className="h-4 w-4" aria-hidden />}
-            {t("pages.channel.reanalyze")}
-          </button>
-        }
-      />
-
-      <section className="card mb-6 flex items-center gap-4">
-        {profile.thumbnail_url ? (
-          <img src={profile.thumbnail_url} alt="" className="h-16 w-16 rounded-full object-cover" referrerPolicy="no-referrer" />
-        ) : (
-          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-accent-50 text-2xl font-semibold text-accent-700 dark:bg-accent-600/20 dark:text-accent-100">
-            {profile.name.slice(0, 1)}
-          </div>
-        )}
-        <div className="min-w-0 flex-1">
-          <div className="text-lg font-semibold">
-            {profile.channel_url ? (
-              <ExternalLink href={profile.channel_url} icon>
-                {profile.name}
-              </ExternalLink>
-            ) : (
-              profile.name
-            )}
-          </div>
-          <p className="muted">{profile.niche}</p>
-        </div>
-        {profile.status === "active" && (
-          <Badge tone="green">
-            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden /> {t("pages.channel.confirmed")}
-          </Badge>
-        )}
-      </section>
-
-      {profile.status === "draft" && (
-        <div className="mb-6 flex items-center gap-4 rounded-xl border border-accent-100 bg-accent-50 px-5 py-4 dark:border-accent-600/30 dark:bg-accent-600/10">
-          <Sparkles className="h-5 w-5 shrink-0 text-accent-600" aria-hidden />
-          <p className="flex-1 text-[15px]">{t("pages.channel.draftBanner")}</p>
-          <button type="button" className="btn-primary" onClick={() => save.mutate({ status: "active" })} disabled={save.isPending}>
-            {t("pages.channel.confirm")}
-          </button>
-        </div>
-      )}
-      {profile.status === "active" && !profile.last_run_at && (
-        <div className="mb-6 flex items-center gap-4 rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-4 dark:border-emerald-500/30 dark:bg-emerald-500/10">
-          <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" aria-hidden />
-          <p className="flex-1 text-[15px]">{t("pages.channel.confirmedThen")}</p>
-          <Link to="/" className="btn-secondary">
-            {t("nav.dashboard")}
-          </Link>
-        </div>
-      )}
-
       <section className="card space-y-5">
         <Field label={t("pages.channel.niche")}>
           <input className="input" value={merged.niche} onChange={(e) => set("niche", e.target.value)} />
@@ -278,10 +220,17 @@ function ProfileView({ data, profile }: { data: ProfileResponse; profile: Channe
           />
         </Field>
         <div className="flex items-center gap-3 border-t border-zinc-200 pt-4 dark:border-zinc-800">
-          <button type="button" className="btn-primary" disabled={!dirty || save.isPending} onClick={() => save.mutate({})}>
-            {t("common.save")}
-          </button>
-          {dirty && (
+          {confirmLabel ? (
+            <button type="button" className="btn-primary" disabled={save.isPending} onClick={() => save.mutate({ status: "active" })}>
+              {save.isPending && <Spinner />}
+              {confirmLabel}
+            </button>
+          ) : (
+            <button type="button" className="btn-primary" disabled={!dirty || save.isPending} onClick={() => save.mutate({})}>
+              {t("common.save")}
+            </button>
+          )}
+          {dirty && !confirmLabel && (
             <button type="button" className="btn-ghost" onClick={() => setForm({})}>
               {t("common.cancel")}
             </button>
@@ -290,6 +239,79 @@ function ProfileView({ data, profile }: { data: ProfileResponse; profile: Channe
           <ErrorNote error={save.error} />
         </div>
       </section>
+  );
+}
+
+function ProfileView({ data, profile }: { data: ProfileResponse; profile: ChannelProfile }) {
+  const qc = useQueryClient();
+  const reanalyzing = useActiveJob("channel");
+  const save = useMutation({
+    mutationFn: (extra: ProfileUpdate) => content.updateProfile(extra),
+    onSuccess: (p) =>
+      qc.setQueryData<ProfileResponse>(contentKeys.profile, (old) => (old ? { ...old, profile: p } : old)),
+  });
+  const reanalyze = useMutation({ mutationFn: () => content.analyzeChannel(profile.channel_url ?? "") });
+
+  return (
+    <>
+      <PageHeader
+        title={t("pages.channel.title")}
+        subtitle={t("pages.channel.subtitle")}
+        action={
+          <button type="button" className="btn-secondary" disabled={!!reanalyzing} onClick={() => reanalyze.mutate()}>
+            {reanalyzing ? <Spinner /> : <RefreshCw className="h-4 w-4" aria-hidden />}
+            {t("pages.channel.reanalyze")}
+          </button>
+        }
+      />
+
+      <section className="card mb-6 flex items-center gap-4">
+        {profile.thumbnail_url ? (
+          <img src={profile.thumbnail_url} alt="" className="h-16 w-16 rounded-full object-cover" referrerPolicy="no-referrer" />
+        ) : (
+          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-accent-50 text-2xl font-semibold text-accent-700 dark:bg-accent-600/20 dark:text-accent-100">
+            {profile.name.slice(0, 1)}
+          </div>
+        )}
+        <div className="min-w-0 flex-1">
+          <div className="text-lg font-semibold">
+            {profile.channel_url ? (
+              <ExternalLink href={profile.channel_url} icon>
+                {profile.name}
+              </ExternalLink>
+            ) : (
+              profile.name
+            )}
+          </div>
+          <p className="muted">{profile.niche}</p>
+        </div>
+        {profile.status === "active" && (
+          <Badge tone="green">
+            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden /> {t("pages.channel.confirmed")}
+          </Badge>
+        )}
+      </section>
+
+      {profile.status === "draft" && (
+        <div className="mb-6 flex items-center gap-4 rounded-xl border border-accent-100 bg-accent-50 px-5 py-4 dark:border-accent-600/30 dark:bg-accent-600/10">
+          <Sparkles className="h-5 w-5 shrink-0 text-accent-600" aria-hidden />
+          <p className="flex-1 text-[15px]">{t("pages.channel.draftBanner")}</p>
+          <button type="button" className="btn-primary" onClick={() => save.mutate({ status: "active" })} disabled={save.isPending}>
+            {t("pages.channel.confirm")}
+          </button>
+        </div>
+      )}
+      {profile.status === "active" && !profile.last_run_at && (
+        <div className="mb-6 flex items-center gap-4 rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-4 dark:border-emerald-500/30 dark:bg-emerald-500/10">
+          <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" aria-hidden />
+          <p className="flex-1 text-[15px]">{t("pages.channel.confirmedThen")}</p>
+          <Link to="/" className="btn-secondary">
+            {t("nav.dashboard")}
+          </Link>
+        </div>
+      )}
+
+      <ProfileEditor data={data} profile={profile} />
 
       <StyleSection profile={profile} />
 

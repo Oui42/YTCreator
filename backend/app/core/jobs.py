@@ -82,6 +82,10 @@ class JobContext:
         self.job_id = job_id
         self.priority = priority
         self._last_emit = 0.0
+        self.deadline: float | None = None  # loop time after which optional work is skipped
+
+    def out_of_time(self) -> bool:
+        return self.deadline is not None and asyncio.get_running_loop().time() >= self.deadline
 
     @property
     def cancelled(self) -> bool:

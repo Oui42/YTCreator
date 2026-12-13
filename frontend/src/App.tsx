@@ -1,4 +1,3 @@
-import { TrendingUp } from "lucide-react";
 import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router";
 import Layout from "./components/Layout";
@@ -6,9 +5,10 @@ import ChannelPage from "./pages/ChannelPage";
 import DashboardPage from "./pages/DashboardPage";
 import IdeasPage from "./pages/IdeasPage";
 import MaterialsPage from "./pages/MaterialsPage";
-import PlaceholderPage from "./pages/PlaceholderPage";
 import ScriptsPage from "./pages/ScriptsPage";
 import SettingsPage from "./pages/settings/SettingsPage";
+import TrendsPage from "./pages/TrendsPage";
+import WizardPage from "./pages/WizardPage";
 
 const ScriptEditorPage = lazy(() => import("./pages/ScriptEditorPage"));
 
@@ -29,9 +29,11 @@ export default function App() {
         />
         <Route path="nowosci" element={<MaterialsPage key="article" kind="article" />} />
         <Route path="filmy" element={<MaterialsPage key="video" kind="video" />} />
-        <Route path="trendy" element={<PlaceholderPage page="trends" icon={TrendingUp} stage="stage3" />} />
+        <Route path="trendy" element={<TrendsPage />} />
+        <Route path="trendy/:id" element={<TrendsPage />} />
         <Route path="kanal" element={<ChannelPage />} />
-        <Route path="kanal/nowy" element={<ChannelPage addNew />} />
+        <Route path="kanal/nowy" element={<Navigate to="/start?nowy=1" replace />} />
+        <Route path="start" element={<WizardPage />} />
         <Route path="ustawienia" element={<Navigate to="/ustawienia/ai" replace />} />
         <Route path="ustawienia/:tab" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />

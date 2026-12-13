@@ -50,11 +50,15 @@ Zasada: każdy etap kończy się działającą, używalną aplikacją, którą u
       porównanie wersji z obecnym tekstem
 - [~] Hacker News (propozycja źródła, popularne wpisy dla słów kluczowych EN); Reddit — patrz wyżej
 
-### Etap 3 — Trendy i automatyzacja
-- [ ] TrendAnalyst (klastry, dynamika, wykresy), ekran Trendy
-- [ ] Harmonogram przebiegów (opcjonalny, domyślnie wyłączony), przebieg przyrostowy, budżety per profil
-- [ ] Opcjonalny klucz YouTube API z licznikiem limitu
-- [ ] Pełny kreator pierwszego uruchomienia (sprzęt, pobieranie modeli, profil, źródła w jednym przepływie)
+### Etap 3 — Trendy i automatyzacja (w toku, 2026-12-13)
+- [x] TrendAnalyst (klastry embeddingów, dynamika tydzień do tygodnia, nazwy z LLM), ekran Trendy ze szczegółami,
+      karta na pulpicie, trendy w Ideatorze
+- [x] Harmonogram przebiegów (opcjonalny, domyślnie wyłączony, wszystkie zatwierdzone kanały po kolei), limit czasu
+      analizy; przebieg był już przyrostowy, budżety per profil sprzętowy z etapu 1
+- [x] Opcjonalny klucz YouTube API z licznikiem limitu (wyszukiwanie z datami, szczegóły filmów hurtem)
+- [x] Kreator pierwszego uruchomienia (AI → kanał → profil → źródła i pierwsza analiza)
+- Test na prawdziwych danych (kanał testowy): z 162 materiałów 2 trendy („Rola AI w grafice”, „Nowe funkcje
+  Photoshop 2027”); największe grupy były z jednego kanału i słusznie odpadły.
 
 ### Etap 4 — Wygoda i dystrybucja
 - [ ] ASR (faster-whisper) dla filmów bez napisów
@@ -99,6 +103,12 @@ Zasada: każdy etap kończy się działającą, używalną aplikacją, którą u
 | 2026-12-13 | Uczenie z odrzuceń bez trenowania: mnożnik wagi formatu (Laplace, min. 3 decyzje), pomijanie pomysłów o podobieństwie ≥ 0,85 do odrzuconych z powodów tematycznych, ostrzeżenie (×0,8) od 0,75 | Przewidywalne, wyjaśnialne, działa od kilku decyzji |
 | 2026-12-13 | Asystent edytora strumieniuje NDJSON bezpośrednio z endpointu (nie przez kolejkę zadań), ale przez tę samą bramkę LLM z priorytetem interaktywnym; nic nie zapisuje — zmienia tylko „Zastąp” | Krótka, interaktywna operacja; scenariusz należy do użytkownika |
 | 2026-12-13 | Duplikaty artykułów: podobieństwo ≥ 0,92 do lepszego lub już przeanalizowanego → status `duplicate` | Ta sama premiera opisana przez 5 stron zjadała budżet analizy |
+| 2026-12-13 | Trendy: własne grupowanie centroidami (próg 0,70) zamiast HDBSCAN/sklearn; trend wymaga ≥ 3 materiałów z ≥ 2 źródeł | Bez nowej ciężkiej zależności; na prawdziwych danych największe grupy pochodziły z jednego kanału |
+| 2026-12-13 | Trendy przeliczane od nowa w każdym przebiegu; ciągłość przez wspólne materiały (nazwa przy ≥ 60%, data „zauważony” przy ≥ 30%); wykres z dat materiałów zamiast tabeli `trend_snapshot` | Grupy nie mają stałej tożsamości między przebiegami; daty materiałów dają wykres od razu, bez historii |
+| 2026-12-13 | Harmonogram: jedna godzina dla wszystkich zatwierdzonych kanałów, po kolei; nadrabianie tego samego dnia; włączenie po dzisiejszej godzinie → pierwsza analiza jutro | Prosto dla twórcy z kilkoma kanałami; brak niespodziewanego startu |
+| 2026-12-13 | Limit czasu analizy dotyczy też analizy ręcznej i przerywa tylko streszczanie, nie trendy ani pomysły | Na słabym sprzęcie analiza zawsze kończy się pomysłami |
+| 2026-12-13 | Klucz YouTube API w ustawieniach (lub `.env`), wysyłany w nagłówku; API tylko tam, gdzie daje przewagę (wyszukiwanie z datami — maks. 10 na odkrywanie, szczegóły filmów hurtem), reszta bez klucza | Limit 10 000 jednostek; `search.list` kosztuje 100 |
+| 2026-12-13 | Kreator: AI przed linkiem do kanału | Analiza kanału wymaga działających modeli |
 
 ## Odpowiedzi użytkownika (2026-12-13)
 

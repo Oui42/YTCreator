@@ -112,7 +112,7 @@ function Relevance({ value }: { value: number | null }) {
   return <Badge tone={tone}>{t("materials.relevance", { n: value })}</Badge>;
 }
 
-function ArticleCard({ m }: { m: Material }) {
+export function ArticleCard({ m }: { m: Material }) {
   return (
     <article className="card">
       <div className="mb-1 flex flex-wrap items-center gap-2 text-xs muted">
@@ -147,7 +147,7 @@ function ArticleCard({ m }: { m: Material }) {
   );
 }
 
-function VideoCard({ m, names }: { m: Material; names: Record<string, string> }) {
+export function VideoCard({ m, names }: { m: Material; names: Record<string, string> }) {
   const v = m.video;
   const outlier = v?.outlier_score ?? null;
   return (

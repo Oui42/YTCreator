@@ -7,13 +7,17 @@ import { t } from "../../i18n";
 import AiHardwareTab from "./AiHardwareTab";
 import AppTab from "./AppTab";
 import ChannelsTab from "./ChannelsTab";
+import ScheduleTab from "./ScheduleTab";
 import SourcesTab from "./SourcesTab";
+import YouTubeApiTab from "./YouTubeApiTab";
 
 const tabs = [
   { id: "ai", label: t("settings.tabs.ai") },
   { id: "aplikacja", label: t("settings.tabs.app") },
   { id: "kanal", label: t("settings.tabs.channel") },
   { id: "zrodla", label: t("settings.tabs.sources") },
+  { id: "harmonogram", label: t("settings.tabs.schedule") },
+  { id: "youtube", label: t("settings.tabs.youtube") },
   { id: "dane", label: t("settings.tabs.data") },
 ];
 
@@ -46,6 +50,8 @@ export default function SettingsPage() {
       {tab === "aplikacja" && <AppTab />}
       {tab === "kanal" && <ChannelsTab />}
       {tab === "zrodla" && <SourcesTab />}
+      {tab === "harmonogram" && <ScheduleTab />}
+      {tab === "youtube" && <YouTubeApiTab />}
       {tab === "dane" && <EmptyState icon={Database} text={t("settings.dataTab")} />}
     </>
   );

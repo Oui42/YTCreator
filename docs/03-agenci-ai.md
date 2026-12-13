@@ -50,7 +50,7 @@ Na słabszym sprzęcie `main` i `writer` mogą być tym samym modelem (mniej prz
 >   do promptu trafiają źródła pomysłu i do 3 podobnych własnych filmów (linki w scenariuszu); wynik czyszczony
 >   w kodzie (`clean_section`). Szablon: nagłówek (tytuły, miniatury, warianty haczyka) → sekcje → opis, tagi,
 >   powiązane filmy, źródła.
-> - Jeszcze nie ma: TrendAnalyst, ChannelAnalyst (osobny), Editor (akcje w edytorze), partii pomysłów.
+> - TrendAnalyst, ChannelAnalyst i akcje w edytorze doszły w etapach 2–3; nadal nie ma partii pomysłów.
 
 ### 0a. ProfileBuilder (`fast` + `main`) — przy dodaniu kanału i na żądanie
 - Wejście: ostatnie ~30–50 filmów kanału twórcy (tytuły, opisy, tagi, długości, statystyki, transkrypcje
@@ -115,6 +115,17 @@ nigdy nie wracają.
 - Klastrowanie embeddingów materiałów z ostatnich X dni (HDBSCAN lub agglomerative; bez LLM).
 - Dla każdego klastra: dynamika (liczba materiałów i zaangażowanie dziś vs poprzednie okna).
 - LLM tylko nazywa i opisuje klaster: `{label_pl, description_pl, why_now}` na podstawie tytułów/streszczeń.
+
+**Stan w etapie 3** (`agents/trends.py`, prompt `trend_namer.md`): materiały z 28 dni, które przeszły prefiltr
+(także nieprzeanalizowane i duplikaty — wiele stron o tym samym to właśnie sygnał), bez przeanalizowanych o
+trafności < 40. Grupowanie: zachłanne centroidy w dwóch przejściach (próg podobieństwa 0,70 — 0,66 na
+prawdziwych danych mieszało niezwiązane tematy), bez dodatkowych bibliotek. Trend = ≥ 3 materiały z ≥ 2 różnych
+źródeł (jeden kanał wrzucający serię podobnych filmów to nie trend). Dynamika: materiały z ostatnich 7 dni vs
+średnia tygodniowa z 3 wcześniejszych tygodni → `new / up / flat / down`; ocena = log(świeżość × popularność
+filmów) × różnorodność źródeł × wzrost. Najlepsze 8 nazywa `main` (`in_niche: false` → pomijany). Trend z
+≥ 60% tych samych materiałów co poprzedni zachowuje nazwę bez wywołania LLM, z ≥ 30% — datę „zauważony”.
+Ideator dostaje przy materiałach dopisek `TREND: nazwa (rośnie)`, a ocena `trend` pomysłu bierze maksimum z
+dotychczasowej i siły trendu jego źródeł (0,35–0,9).
 
 ### 4. ChannelAnalyst (`embed` + `main`)
 - Wejście: filmy z kanału użytkownika (tytuły, opisy, statystyki, transkrypcje).
@@ -262,7 +273,11 @@ Każde wywołanie LLM loguje: rolę, model, liczbę tokenów we/wy, czas, tokeny
 Stan w etapie 2 (`agents/run.py`): odkrywanie źródeł (gdy profil nie ma aktywnych albo minęło > 7 dni) →
 zbieranie (+ oznaczanie wygasłych źródeł) → prefiltr z deduplikacją artykułów (≥ 0,92) → szczegóły i
 transkrypcje wybranych filmów → NewsScout → VideoScout → przeniesienie słabych źródeł do propozycji → Ideator.
-Krok 8 — etap 3; krok 9 (ChannelAnalyst) działa przy analizie kanału i na przycisk.
+Etap 3: po VideoScout i utrzymaniu źródeł działa TrendAnalyst (krok 8), potem Ideator. Krok 9 (ChannelAnalyst)
+działa przy analizie kanału i na przycisk. Opcjonalny limit czasu przebiegu (`schedule.max_minutes`, dotyczy też
+analizy ręcznej): po jego upływie pobieranie szczegółów filmów, NewsScout i VideoScout przerywają pętle
+(`JobContext.out_of_time()`), a trendy i pomysły liczą się z tego, co już jest (`stats.time_limited`).
+Przebieg jest przyrostowy: analizowane są tylko nowe materiały (status `new`), resztę biorą z bazy trendy i Ideator.
 
 Grupowanie po rolach minimalizuje przeładowania modeli. Każdy krok raportuje postęp (`x/y`) do `job`.
 Kroki 5–6 mają twardy budżet (liczba elementów) z profilu, reszta czeka na kolejny przebieg.

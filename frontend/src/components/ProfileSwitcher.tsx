@@ -93,7 +93,7 @@ export default function ProfileSwitcher() {
           </ul>
           <div className="mt-1 border-t border-zinc-200 pt-1 dark:border-zinc-800">
             <Link
-              to="/kanal/nowy"
+              to="/start?nowy=1"
               onClick={() => setOpen(false)}
               className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800"
             >

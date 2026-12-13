@@ -25,6 +25,13 @@ długość, polubienia, komentarze, pełny opis). Transkrypcje: `youtube-transcr
 preferowany język filmu, potem ręczne napisy, potem automatyczne. Outlier: `views / (mediana RSS kanału ×
 min(1, √(wiek_dni/14)))`. Na maszynach z inspekcją TLS potrzebny `truststore` (wstrzykiwany przy starcie).
 
+**Stan etapu 3 (opcjonalny klucz, `collectors/youtube_api.py`):** klucz twórcy w Ustawienia → YouTube API
+(sprawdzany wywołaniem za 1 jednostkę). Z kluczem: do 10 pierwszych wyszukiwań w odkrywaniu źródeł idzie przez
+`search.list` (filmy z 90 dni, `relevanceLanguage`), reszta przez yt-dlp; szczegóły wybranych filmów hurtem przez
+`videos.list` (50 filmów = 1 jednostka), brakujące przez yt-dlp. Licznik zużycia w bazie (dzień wg czasu
+pacyficznego — wtedy Google odnawia limit), własny limit programu (domyślnie 10 000). Po wyczerpaniu albo błędzie
+klucza program wraca do ścieżki bez klucza.
+
 - Dzienny limit API: domyślnie 10 000 jednostek → budżetować: wyszukiwania (drogie) ograniczyć do kilkunastu fraz
   dziennie, resztę robić przez RSS + `videos.list`. Licznik zużycia w ustawieniach.
 - `outlier_score ≈ views / mediana_views_ostatnich_N_filmów_kanału`, skorygowane o wiek filmu

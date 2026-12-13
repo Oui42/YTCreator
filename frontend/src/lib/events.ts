@@ -10,6 +10,7 @@ export const contentKeys = {
   materials: ["materials"] as const,
   ideas: ["ideas"] as const,
   scripts: ["scripts"] as const,
+  trends: ["trends"] as const,
   script: (id: number) => ["scripts", id] as const,
 };
 
@@ -41,7 +42,8 @@ function invalidateFor(qc: QueryClient, job: Job): void {
   const keys: readonly (readonly unknown[])[] = {
     channel: [contentKeys.profile],
     discovery: [contentKeys.sources, contentKeys.profile],
-    run: [contentKeys.sources, contentKeys.materials, contentKeys.ideas, contentKeys.profile],
+    run: [contentKeys.sources, contentKeys.materials, contentKeys.ideas, contentKeys.profile, contentKeys.trends],
+    trends: [contentKeys.trends],
     script: [contentKeys.scripts, contentKeys.ideas, contentKeys.profile],
   }[job.type] ?? [contentKeys.profile];
   for (const key of keys) void qc.invalidateQueries({ queryKey: key });

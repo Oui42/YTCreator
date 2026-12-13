@@ -17,6 +17,7 @@ from app.api import app_settings, content, system
 from app.core.config import get_settings
 from app.core.hardware import detect_hardware
 from app.core.jobs import jobs
+from app.core.scheduler import scheduler
 from app.db.session import run_migrations
 
 log = logging.getLogger("ytcreator")
@@ -36,7 +37,9 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     # Hardware detection takes a few seconds on Windows — warm the cache in the background.
     threading.Thread(target=detect_hardware, name="detect-hardware", daemon=True).start()
     log.info("YTCreator %s — dane w %s", __version__, get_settings().resolved_data_dir)
+    scheduler.start()
     yield
+    await scheduler.stop()
 
 
 def create_app() -> FastAPI:

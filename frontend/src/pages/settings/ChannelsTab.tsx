@@ -20,7 +20,7 @@ export default function ChannelsTab() {
           <h2 className="text-lg font-semibold">{t("settings.channels.title")}</h2>
           <p className="text-sm muted">{t("settings.channels.help")}</p>
         </div>
-        <Link to="/kanal/nowy" className="btn-primary shrink-0">
+        <Link to="/start?nowy=1" className="btn-primary shrink-0">
           <Plus className="h-4 w-4" aria-hidden />
           {t("settings.channels.add")}
         </Link>

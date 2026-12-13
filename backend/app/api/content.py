@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func
 from sqlmodel import Session, col, delete, select
 
-from app.agents import assist, discovery, run, scripts
+from app.agents import assist, discovery, run, scripts, trends
 from app.agents import channel as channel_agent
 from app.agents import style as style_agent
 from app.collectors import web, youtube
@@ -31,6 +31,8 @@ from app.db.models import (
     Script,
     ScriptVersion,
     Source,
+    Trend,
+    TrendItem,
     VideoMeta,
     utcnow,
 )
@@ -341,13 +343,8 @@ def delete_source(source_id: int, session: SessionDep) -> dict[str, bool]:
 async def start_run(session: SessionDep) -> Job:
     p = require_profile(session)
     _busy("run", p.id)
-    pid = p.id
-    assert pid is not None
-
-    async def fn(ctx: Any) -> dict[str, Any]:
-        return await run.full_run(ctx, pid)
-
-    return jobs.submit("run", "Odświeżanie analizy", fn, profile_id=pid)
+    assert p.id is not None
+    return run.submit_run(p.id)
 
 
 # ---------------- materials ----------------
@@ -498,6 +495,89 @@ def update_idea(idea_id: int, body: IdeaUpdate, session: SessionDep) -> Idea:
     session.commit()
     session.refresh(idea)
     return idea
+
+
+# ---------------- trends ----------------
+
+
+class TrendOut(BaseModel):
+    trend: Trend
+    examples: list[MaterialOut]
+
+
+class TrendDetail(BaseModel):
+    trend: Trend
+    materials: list[MaterialOut]
+    ideas: list[IdeaOut]
+
+
+def _trend_materials(session: Session, trend_id: int) -> list[MaterialOut]:
+    rows = session.exec(
+        select(Item, ItemAnalysis, VideoMeta, Source)
+        .join(TrendItem, col(TrendItem.item_id) == col(Item.id))
+        .join(ItemAnalysis, col(ItemAnalysis.item_id) == col(Item.id), isouter=True)
+        .join(VideoMeta, col(VideoMeta.item_id) == col(Item.id), isouter=True)
+        .join(Source, col(Source.id) == col(Item.source_id), isouter=True)
+        .where(TrendItem.trend_id == trend_id)
+    ).all()
+    out = [_material(i, a, m, s) for i, a, m, s in rows]
+    out.sort(key=lambda x: str(x.published_at or ""), reverse=True)
+    return out
+
+
+@router.get("/trends")
+def list_trends(session: SessionDep) -> list[TrendOut]:
+    p = require_profile(session)
+    rows = session.exec(select(Trend).where(Trend.profile_id == p.id).order_by(col(Trend.score).desc())).all()
+    # analysed materials (with Polish titles) make better examples than raw ones
+    return [
+        TrendOut(
+            trend=t,
+            examples=sorted(
+                _trend_materials(session, t.id),  # type: ignore[arg-type]
+                key=lambda m: (m.summary_pl is not None, str(m.published_at or "")),
+                reverse=True,
+            )[:3],
+        )
+        for t in rows
+    ]
+
+
+@router.get("/trends/{trend_id}")
+def get_trend(trend_id: int, session: SessionDep) -> TrendDetail:
+    p = require_profile(session)
+    trend = session.get(Trend, trend_id)
+    if trend is None or trend.profile_id != p.id:
+        raise HTTPException(status_code=404)
+    item_ids = list(session.exec(select(TrendItem.item_id).where(TrendItem.trend_id == trend_id)))
+    idea_ids = list(
+        session.exec(select(IdeaSource.idea_id).where(col(IdeaSource.item_id).in_(item_ids)).distinct())
+    )
+    ideas = session.exec(
+        select(Idea)
+        .where(col(Idea.id).in_(idea_ids), Idea.status != "rejected")
+        .order_by(col(Idea.created_at).desc())
+    ).all()
+    return TrendDetail(
+        trend=trend,
+        materials=_trend_materials(session, trend_id),
+        ideas=[_idea_out(session, i) for i in ideas],
+    )
+
+
+@router.post("/trends/refresh")
+async def refresh_trends(session: SessionDep) -> Job:
+    """Recompute trends from already collected materials (no collecting, no article analysis)."""
+    p = require_profile(session)
+    _busy("trends", p.id)
+    _busy("run", p.id)
+    pid = p.id
+    assert pid is not None
+
+    async def fn(ctx: Any) -> dict[str, Any]:
+        return {"trends": await trends.analyze_trends(ctx, pid, None)}
+
+    return jobs.submit("trends", "Szukanie trendów", fn, profile_id=pid)
 
 
 # ---------------- scripts ----------------

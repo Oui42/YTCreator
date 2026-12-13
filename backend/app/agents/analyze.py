@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 from sqlmodel import Session, col, select
 
 from app.agents.channel import FormatName
-from app.collectors import web, youtube
+from app.collectors import web, youtube, youtube_api
 from app.core.jobs import JobContext
 from app.db.models import ChannelProfile, Item, ItemAnalysis, Source, VideoMeta
 from app.db.session import get_engine
@@ -169,21 +169,32 @@ async def enrich_videos(ctx: JobContext, item_ids: list[int], start: float, span
     """Details (duration, likes, description) and transcripts for selected videos."""
     sem = asyncio.Semaphore(3)
     done = 0
+    batch: dict[str, dict[str, Any]] = {}
+    if item_ids and youtube_api.available():  # 1 unit for 50 videos instead of yt-dlp per video
+        with Session(get_engine()) as s:
+            ext = [i.external_id for i in s.exec(select(Item).where(col(Item.id).in_(item_ids)))]
+        try:
+            batch = await asyncio.to_thread(youtube_api.video_details, ext)
+        except youtube.YouTubeError as exc:
+            log.info("YouTube API: %s", exc)
 
     async def one(item_id: int) -> None:
         nonlocal done
         async with sem:
             ctx.check()
+            if ctx.out_of_time():
+                return
             with Session(get_engine()) as s:
                 item = s.get(Item, item_id)
                 meta = s.get(VideoMeta, item_id)
             if item is None or meta is None:
                 return
-            try:
-                details = await asyncio.to_thread(youtube.video_details, item.external_id)
-            except Exception as exc:  # noqa: BLE001
-                log.info("Szczegóły %s: %s", item.external_id, exc)
-                details = {}
+            details = batch.get(item.external_id) or {}
+            if not details:
+                try:
+                    details = await asyncio.to_thread(youtube.video_details, item.external_id)
+                except Exception as exc:  # noqa: BLE001
+                    log.info("Szczegóły %s: %s", item.external_id, exc)
             text = None
             if meta.transcript_status in ("none", "error"):
                 text = await asyncio.to_thread(
@@ -226,6 +237,9 @@ async def analyze_articles(
     fetched_full = 0
     for item_id in item_ids:
         ctx.check()
+        if ctx.out_of_time():
+            log.info("Limit czasu przebiegu — pomijam %d artykułów", len(item_ids) - done)
+            break
         with Session(get_engine()) as s:
             item = s.get(Item, item_id)
             src = s.get(Source, item.source_id) if item and item.source_id else None
@@ -271,6 +285,9 @@ async def analyze_videos(
     done = ok = 0
     for item_id in item_ids:
         ctx.check()
+        if ctx.out_of_time():
+            log.info("Limit czasu przebiegu — pomijam %d filmów", len(item_ids) - done)
+            break
         with Session(get_engine()) as s:
             item = s.get(Item, item_id)
             meta = s.get(VideoMeta, item_id)

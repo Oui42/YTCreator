@@ -109,22 +109,24 @@ video_meta        item_id, channel_id, channel_title, duration_s, views, likes, 
 item_analysis     item_id, summary_pl, tags[json], relevance(0-100), key_points[json],
                   model, prompt_version, created_at
 embedding         kind(item|own_video|idea), ref_id, model, dim, vector[BLOB float32, znormalizowany]
-trend             id, profile_id, label, description, direction, score, first_seen, last_seen
+trend             id, profile_id, run_id, label, description, why_now, direction(new|up|flat|down), score,
+                  item_count, recent_count, previous_avg, sources_count, series[json: materiały/dzień, 28 dni],
+                  first_seen, updated_at      # przeliczane od nowa w każdym przebiegu (patrz niżej)
 trend_item        trend_id, item_id
-trend_snapshot    trend_id, date, item_count, engagement_sum        # do wykresów dynamiki
 own_video         id, profile_id, youtube_id, title, description, published_at, views, likes,
                   duration_s, format, transcript, summary, topics[json]   # summary/topics: ChannelAnalyst
 idea              id, profile_id, run_id, title, angle, audience, format, effort(S|M|L),
                   rationale, scores[json: fit, trend, novelty, format, learned, total],
                   similar_own[json], status(new|saved|rejected|scripted), reject_reason(done|off|boring|hard|tekst),
                   origin(ai|user), created_at
-idea_source       idea_id, item_id | trend_id
+idea_source       idea_id, item_id      # pomysły z trendu = pomysły, których źródła należą do trendu
 script            id, idea_id?, title, current_version_id, options[json], created_at, updated_at
 script_version    id, script_id, number, content_md, author(ai|user), model, note, created_at
 run               id, profile_id, started_at, finished_at, status, stats[json], hardware_profile
 job               id, profile_id?, type, ref_id?(np. script_id), title, status(queued|running|done|failed|cancelled), progress(0-1),
                   message, error, result[json], created_at, started_at, finished_at
-setting           key, value[json]
+setting           key, value[json]   # m.in. schedule, schedule_last_date, youtube_api {key, daily_limit},
+                                     # youtube_api_quota {day, used}, app.active_profile_id
 ```
 
 Zasady:
@@ -153,6 +155,9 @@ Zasady:
 GET  /api/system/health | hardware | ai        PUT /api/system/ai
 POST /api/system/ollama/start   POST /api/system/models/pull (SSE)   POST /api/system/benchmark
 GET/PUT /api/app/settings       POST /api/desktop/show
+GET/PUT /api/schedule {enabled, time "HH:MM", max_minutes} → + next_run, queued
+GET/PUT /api/youtube-api {key?: null=bez zmian | ""=usuń, daily_limit} → {has_key, key_hint, from_env,
+        daily_limit, used_today} — klucz sprawdzany przed zapisem, nigdy nie wraca do frontendu
 GET  /api/events                                 SSE: {type: job, job} | {type: script, script_id, event, text}
 GET  /api/jobs                  POST /api/jobs/{id}/cancel
 GET  /api/profiles   POST /api/profiles/{id}/activate   DELETE /api/profiles/{id} (kasuje dane kanału)
@@ -161,7 +166,9 @@ POST /api/profile/style → zadanie (ChannelAnalyst)
 GET  /api/sources               POST /api/sources {url}   PATCH /api/sources/{id} {status}
 POST /api/sources/discover → zadanie
 POST /api/runs → zadanie „Odśwież analizę” (odkrywanie, gdy brak źródeł lub > 7 dni → zbieranie → analiza →
-                 utrzymanie źródeł → pomysły)
+                 utrzymanie źródeł → trendy → pomysły)
+GET  /api/trends → [{trend, examples}]   GET /api/trends/{id} → {trend, materials, ideas}
+POST /api/trends/refresh → zadanie (tylko przeliczenie trendów z zebranych materiałów)
 GET  /api/materials?kind=article|video&days=&min_relevance=&sort=relevance|date|outlier&language=&q=
 GET  /api/ideas?status=new|saved|rejected|scripted|all     PATCH /api/ideas/{id} {status, reject_reason}
 GET  /api/scripts   GET /api/scripts/defaults   POST /api/scripts {idea_id | title, options} → {script, job}
@@ -172,7 +179,10 @@ POST /api/scripts/{id}/assist {action, selection, before, after, instruction} �
      niczego nie zapisuje (zmianę wprowadza edytor po „Zastąp”)
 ```
 
-Planowane później: trendy (etap 3).
+Harmonogram (`core/scheduler.py`): pętla asyncio uruchamiana w `lifespan`, co 30 s sprawdza ustawienie
+`schedule`; o ustalonej godzinie lokalnej (albo później tego samego dnia, jeśli program był wyłączony) kolejkuje
+analizę wszystkich kanałów z profilem `active` i uruchamia je po jednym. Włączenie harmonogramu po dzisiejszej
+godzinie nie uruchamia analizy od razu (pierwsza jutro).
 
 ## Bezpieczeństwo i prywatność
 
@@ -180,4 +190,5 @@ Planowane później: trendy (etap 3).
 - Treści pobrane z internetu traktujemy jako dane: w promptach w wyraźnych ogranicznikach, z instrukcją,
   że to materiał do analizy, a nie polecenia (ochrona przed prompt injection w opisach filmów/artykułów).
 - Markdown renderowany z sanitizacją (bez surowego HTML).
-- Klucz API w `.env` / tabeli `setting` (lokalnie), maskowany w UI i logach.
+- Klucz YouTube API w tabeli `setting` (albo `YTC_YOUTUBE_API_KEY` w `.env`), lokalnie; do frontendu trafiają
+  tylko 4 ostatnie znaki; do Google wysyłany w nagłówku `X-Goog-Api-Key` (nie w URL), więc nie trafia do logów HTTP.

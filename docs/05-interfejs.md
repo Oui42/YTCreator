@@ -108,8 +108,10 @@ potem materiały źródłowe. Status sprzętu/modelu w rogu (zielony/żółty/cz
   akcje „Zrób z tego pomysł”, „Obserwuj ten kanał”.
 
 ### Trendy
-- Lista trendów z kierunkiem (↑ ↗ → ↓), opisem, mini-wykresem aktywności, liczbą materiałów.
-- Szczegóły: wykres w czasie, powiązane materiały, „Pomysły z tego trendu”.
+- Lista trendów z kierunkiem (Nowy / Rośnie / Stabilny / Słabnie), opisem, mini-wykresem aktywności
+  (materiały dziennie przez 28 dni, ostatni tydzień wyróżniony), liczbą materiałów i źródeł, 3 przykładami.
+- Szczegóły (`/trendy/:id`): duży wykres, „Dlaczego teraz”, „Pomysły z tego trendu”, filmy i artykuły.
+- „Przelicz trendy” — przeliczenie bez pobierania nowych materiałów. Na pulpicie karta „Rosnące trendy” (bez słabnących).
 
 ### Mój kanał
 - Podsumowanie: liczba filmów, najlepsze formaty, mapa poruszonych tematów (chmura/lista), opis stylu.
@@ -124,11 +126,20 @@ potem materiały źródłowe. Status sprzętu/modelu w rogu (zielony/żółty/cz
   „+ Dodaj ręcznie” (RSS, subreddit, fraza YouTube, kanał YouTube).
 - **AI i sprzęt:** wykryty sprzęt, profil (z opisem w prostych słowach: „Szybkość: średnia, Jakość: wysoka”),
   modele per rola (zaawansowane), pobieranie modeli z postępem, test wydajności.
-- **Harmonogram:** automatyczna analiza (wył./codziennie o…), limit czasu przebiegu.
-- **YouTube API:** klucz (opcjonalny), zużycie limitu dziś.
+- **Harmonogram:** automatyczna analiza (wył./codziennie o…, z datą następnej), limit czasu analizy (dotyczy też ręcznej).
+- **YouTube API:** klucz (opcjonalny, pole hasła, „Sprawdź i zapisz”, „Usuń klucz”), pasek zużycia limitu dziś,
+  własny dzienny limit programu.
 - **Dane:** lokalizacja, eksport/backup, czyszczenie cache.
 
 ## Kreator pierwszego uruchomienia (4 kroki) — ten sam przy „+ Dodaj kanał”
+
+**Stan w etapie 3** (`/start`, przy dodawaniu kanału `/start?nowy=1`): kolejność zmieniona względem planu —
+najpierw AI (analiza kanału potrzebuje modeli): 1. AI na komputerze (sprzęt, Ollama z linkiem do pobrania,
+modele z paskiem postępu), 2. link do kanału z postępem analizy, 3. edycja i zatwierdzenie profilu, 4. szukanie
+źródeł i pierwsza analiza (można przejść do pulpitu, analiza trwa w tle). Kreator zaczyna od pierwszego
+niezrobionego kroku; pokazuje się sam raz, przy pierwszym uruchomieniu bez kanału, potem jest dostępny z listy
+„Przygotowanie” na pulpicie. Pominięcie linku (ręczny formularz) — jeszcze nie ma.
+
 1. Witaj + link do Twojego kanału (można pominąć → krótki formularz zamiast analizy).
 2. „Tak widzimy Twój kanał”: aplikacja analizuje filmy (~1–3 min, postęp) i pokazuje propozycję profilu
    jako czytelną kartę do poprawienia: tematyka, podtematy (tagi do kliknięcia/usunięcia), ulubione formaty

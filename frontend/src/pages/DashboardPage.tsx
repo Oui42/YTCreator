@@ -2,7 +2,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
 import { CheckCircle2, Circle, Loader2, RefreshCw } from "lucide-react";
 import type { ReactNode } from "react";
-import { Link } from "react-router";
+import { Link, Navigate } from "react-router";
 import PageHeader from "../components/PageHeader";
 import { ErrorNote, ProgressBar, Spinner } from "../components/ui";
 import { t } from "../i18n";
@@ -11,6 +11,8 @@ import { contentKeys, useActiveJob, useLastJob, useProfile } from "../lib/events
 import { timeAgo } from "../lib/format";
 import { useAiStatus } from "../lib/queries";
 import { IdeaCard } from "./IdeasPage";
+import { DirectionBadge, Sparkline } from "./TrendsPage";
+import { WIZARD_DISMISSED } from "./WizardPage";
 
 type StepState = "done" | "todo" | "loading";
 
@@ -53,6 +55,9 @@ export default function DashboardPage() {
     enabled: !!profile,
   });
 
+  const trends = useQuery({ queryKey: contentKeys.trends, queryFn: content.trends, enabled: !!profile });
+  const rising = (trends.data ?? []).filter((x) => x.trend.direction !== "down").slice(0, 3);
+
   const loading = ai.isLoading || profileQ.isLoading;
   const st = (ok: boolean | undefined): StepState => (loading ? "loading" : ok ? "done" : "todo");
   const steps = {
@@ -67,6 +72,9 @@ export default function DashboardPage() {
   const topIdeas = [...(ideas.data ?? [])]
     .sort((a, b) => (b.idea.scores.total ?? 0) - (a.idea.scores.total ?? 0))
     .slice(0, 3);
+
+  // the very first start goes through the wizard once; later the checklist below links to it
+  if (!loading && !profile && !localStorage.getItem(WIZARD_DISMISSED)) return <Navigate to="/start" replace />;
 
   return (
     <>
@@ -104,7 +112,12 @@ export default function DashboardPage() {
 
         {!setupDone ? (
           <section className="card">
-            <h2 className="text-lg font-semibold">{t("pages.dashboard.checklistTitle")}</h2>
+            <div className="flex items-start justify-between gap-3">
+              <h2 className="text-lg font-semibold">{t("pages.dashboard.checklistTitle")}</h2>
+              <Link to="/start" className="btn-primary py-1">
+                {t("wizard.open")}
+              </Link>
+            </div>
             <ul className="mt-2">
               <Step
                 state={steps.ollama}
@@ -160,6 +173,31 @@ export default function DashboardPage() {
           ) : (
             <p className="card muted">{t("pages.dashboard.noIdeas")}</p>
           )}
+        </section>
+      )}
+
+      {rising.length > 0 && (
+        <section className="mt-8">
+          <div className="mb-3 flex items-baseline justify-between">
+            <h2 className="text-lg font-semibold">{t("trends.dashboardTitle")}</h2>
+            <Link to="/trendy" className="text-sm font-medium text-accent-700 hover:underline dark:text-accent-100">
+              {t("trends.seeAll")}
+            </Link>
+          </div>
+          <div className="grid gap-4 md:grid-cols-3">
+            {rising.map(({ trend }) => (
+              <Link key={trend.id} to={`/trendy/${trend.id}`} className="card block transition-colors hover:border-accent-500">
+                <div className="mb-2 flex items-start gap-2">
+                  <h3 className="flex-1 font-semibold leading-snug">{trend.label}</h3>
+                  <DirectionBadge direction={trend.direction} />
+                </div>
+                <Sparkline series={trend.series} />
+                <p className="mt-2 text-xs muted">
+                  {t("trends.numbers", { items: trend.item_count, sources: trend.sources_count, recent: trend.recent_count })}
+                </p>
+              </Link>
+            ))}
+          </div>
         </section>
       )}
     </>

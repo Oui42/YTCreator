@@ -108,7 +108,7 @@ def fakes(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     monkeypatch.setattr(service, "embed_texts", fake_embed_texts)
     monkeypatch.setattr(embeddings, "embed_texts", fake_embed_texts)
 
-    from app.agents import analyze, assist, channel, discovery, ideas, scripts, style
+    from app.agents import analyze, assist, channel, discovery, ideas, scripts, style, trends
 
     async def fake_chat_json(role: Any, prompt: Any, schema: Any, **_: Any) -> tuple[Any, str]:
         calls["prompts"].append(prompt.user)
@@ -195,6 +195,13 @@ def fakes(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
                     }
                 ]
             }
+        elif name == "TrendName":
+            data = {
+                "label": "Węzły geometrii w Blenderze",
+                "description": "Dużo poradników o węzłach geometrii.",
+                "why_now": "Kilka kanałów publikuje o tym naraz.",
+                "in_niche": True,
+            }
         elif name == "Outline":
             data = {
                 "hook_options": ["Haczyk A", "Haczyk B"],
@@ -222,7 +229,7 @@ def fakes(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
         for chunk in ["Tekst ", "sekcji."]:
             yield chunk
 
-    for module in (analyze, channel, discovery, ideas, scripts, style):
+    for module in (analyze, channel, discovery, ideas, scripts, style, trends):
         monkeypatch.setattr(module, "chat_json", fake_chat_json)
     monkeypatch.setattr(scripts, "stream_text", fake_stream)
     monkeypatch.setattr(assist, "stream_text", fake_stream)
@@ -282,6 +289,16 @@ def test_full_flow(client: TestClient, fakes: dict[str, Any]) -> None:
     assert videos and videos[0]["video"]["outlier_score"] >= videos[-1]["video"]["outlier_score"]
     assert videos[0]["extra"]["format"] == "Tutorial"
     assert client.get("/api/materials", params={"kind": "article"}).json()
+
+    # trends: the many "geometry nodes" videos from several channels form one named trend
+    assert stats["trends"] >= 1
+    trend_list = client.get("/api/trends").json()
+    assert trend_list[0]["trend"]["label"] == "Węzły geometrii w Blenderze"
+    assert trend_list[0]["trend"]["sources_count"] >= 2 and len(trend_list[0]["trend"]["series"]) == 28
+    assert trend_list[0]["examples"]
+    detail = client.get(f"/api/trends/{trend_list[0]['trend']['id']}").json()
+    assert len(detail["materials"]) == trend_list[0]["trend"]["item_count"]
+    assert any("TREND: Węzły geometrii" in p for p in fakes["prompts"])  # the Ideator knows about it
 
     # 4. ideas: each has sources; the idea without a valid source is dropped
     ideas = client.get("/api/ideas").json()
@@ -614,3 +631,74 @@ def test_style_text() -> None:
     assert "- Ton: Luźny" in text and "bez „Wy”" in text and "najwyżej 1–2" in text
     assert text.endswith("- Uwagi: Bez anglicyzmów.")
     assert style_text(ChannelProfile(name="x")) == ""
+
+
+def test_run_time_limit(client: TestClient, fakes: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.agents import run
+
+    wait_job(client, client.post("/api/profile/analyze", json={"url": CHANNEL}).json()["id"])
+    r = client.put("/api/schedule", json={"enabled": False, "time": "07:00", "max_minutes": 5})
+    assert r.status_code == 200
+    monkeypatch.setattr(run, "MINUTE", -1.0)  # the limit is already used up when analysis starts
+    done = wait_job(client, client.post("/api/runs").json()["id"])
+    assert done["status"] == "done", done
+    assert done["result"]["time_limited"] is True
+    assert done["result"]["articles"] == 0 and done["result"]["videos"] == 0
+
+
+def test_schedule(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.core import scheduler as sched
+    from app.services.schedule import ScheduleSettings
+
+    assert client.get("/api/schedule").json()["enabled"] is False  # off by default
+    assert client.put("/api/schedule", json={"enabled": True, "time": "25:00"}).status_code == 422
+
+    cfg = ScheduleSettings(enabled=True, time="07:00")
+    morning = datetime(2026, 12, 13, 6, 59)
+    assert not sched.is_due(cfg, morning, None)
+    assert sched.is_due(cfg, morning.replace(hour=7, minute=0), None)
+    assert sched.is_due(cfg, morning.replace(hour=13), "2026-12-12")  # program was off at 7:00
+    assert not sched.is_due(cfg, morning.replace(hour=13), "2026-12-13")  # already ran today
+    assert not sched.is_due(ScheduleSettings(enabled=False), morning.replace(hour=9), None)
+
+    # enabling after today's time must not start an analysis right away
+    out = client.put("/api/schedule", json={"enabled": True, "time": "00:00", "max_minutes": 30}).json()
+    assert out["enabled"] and out["max_minutes"] == 30 and out["next_run"].endswith("T00:00")
+    started: list[int] = []
+    monkeypatch.setattr("app.agents.run.submit_run", lambda pid, scheduled=False: started.append(pid))
+    import asyncio
+
+    asyncio.run(sched.Scheduler().tick(datetime.now()))
+    assert started == []
+
+
+def test_scheduler_runs_confirmed_profiles(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    import asyncio
+
+    from sqlmodel import Session
+
+    from app.core import scheduler as sched
+    from app.db.models import ChannelProfile
+    from app.db.session import get_engine
+
+    with Session(get_engine()) as s:
+        s.add(ChannelProfile(name="A", status="active"))
+        s.add(ChannelProfile(name="Szkic", status="draft"))
+        s.add(ChannelProfile(name="B", status="active"))
+        s.commit()
+    client.put("/api/schedule", json={"enabled": True, "time": "23:59"})
+    started: list[int] = []
+    monkeypatch.setattr("app.agents.run.submit_run", lambda pid, scheduled=False: started.append(pid))
+
+    async def ollama_ok() -> bool:
+        return True
+
+    monkeypatch.setattr(sched, "ensure_ollama", ollama_ok)
+    s_ = sched.Scheduler()
+    late = datetime.now().replace(hour=23, minute=59, second=30)
+    asyncio.run(s_.tick(late))
+    assert started == [1] and s_.queue == [3]  # draft profiles are skipped, one channel at a time
+    asyncio.run(s_.tick(late))
+    assert started == [1, 3] and s_.queue == []
+    asyncio.run(s_.tick(late))
+    assert started == [1, 3]  # once a day

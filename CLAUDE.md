@@ -112,5 +112,9 @@ Etap 2 (w toku, 2026-12-13): wiele kanałów (`/api/profiles`, przełącznik w m
 utrzymanie źródeł i HN (`agents/maintenance.py`, `collectors/hn.py`), uczenie z odrzuceń (`services/feedback.py`),
 asystent edytora (`agents/assist.py`, diff w `frontend/src/lib/diff.ts`). Reddit odłożony (brak dostępu bez klucza).
 
+Etap 3 (w toku, 2026-12-13): TrendAnalyst (`agents/trends.py`, ekran `/trendy`), harmonogram (`core/scheduler.py`,
+ustawienia `services/schedule.py`, domyślnie wyłączony) i limit czasu analizy (`JobContext.deadline`), opcjonalny
+klucz YouTube API (`collectors/youtube_api.py`, licznik limitu w tabeli `setting`), kreator `/start`.
+
 Dane w trakcie developmentu: `./.data/` (ustawione w `backend/.env`, plik poza repo; wzór w `.env.example`).
 Migracje: `backend/app/db/migrations/versions/` (alembic, uruchamiane automatycznie przy starcie).

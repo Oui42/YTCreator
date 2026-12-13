@@ -157,7 +157,7 @@
     "trends": {
       "title": "Trendy",
       "subtitle": "Tematy, o których mówi się coraz więcej.",
-      "empty": "Tu pojawią się rosnące tematy z wykresem aktywności."
+      "empty": "Tu pojawią się tematy, o których pisze teraz wiele źródeł, z wykresem aktywności."
     },
     "channel": {
       "title": "Mój kanał",
@@ -229,7 +229,9 @@
       "app": "Aplikacja",
       "channel": "Kanał",
       "sources": "Źródła",
-      "data": "Dane"
+      "data": "Dane",
+      "schedule": "Harmonogram",
+      "youtube": "YouTube API"
     },
     "app": {
       "closeTitle": "Po kliknięciu ✕ (zamknięcie okna)",
@@ -329,6 +331,40 @@
       "delete": "Usuń",
       "deleteConfirm": "Usunąć kanał „{name}” razem z jego źródłami, materiałami, pomysłami i scenariuszami? Tego nie da się cofnąć.",
       "add": "Dodaj kanał"
+    },
+    "schedule": {
+      "title": "Automatyczna analiza",
+      "help": "Program może sam odświeżać analizę raz dziennie — dla wszystkich kanałów z zatwierdzonym profilem, po kolei. Domyślnie wyłączone: analiza ruszy tylko wtedy, gdy klikniesz przycisk.",
+      "enabled": "Codziennie o",
+      "time": "Godzina analizy",
+      "next": "Następna analiza: {when}",
+      "noteDesktop": "Program musi być włączony (wystarczy ikona w zasobniku obok zegara).",
+      "noteBrowser": "Program musi być włączony o tej godzinie.",
+      "noteCatchUp": "Jeśli o tej godzinie program był wyłączony, analiza ruszy po jego uruchomieniu tego samego dnia.",
+      "limitTitle": "Limit czasu analizy",
+      "limitHelp": "Dotyczy każdej analizy, także ręcznej. Po upływie limitu program przestaje streszczać kolejne materiały i od razu przechodzi do trendów i pomysłów — z tego, co już zdążył przeanalizować. Przydatne na słabszym komputerze.",
+      "noLimit": "Bez limitu",
+      "minutes": "{n} min",
+      "saved": "Zapisano."
+    },
+    "youtube": {
+      "title": "Klucz YouTube API",
+      "help": "Nieobowiązkowy. Bez klucza program działa normalnie (kanały RSS i wyszukiwarka YouTube). Z własnym kluczem:",
+      "benefitSearch": "wyszukiwanie nowych kanałów bierze pod uwagę tylko filmy z ostatnich 3 miesięcy i daty publikacji,",
+      "benefitDetails": "szczegóły filmów (długość, polubienia, opis) pobierają się hurtem — szybciej.",
+      "noKey": "Klucz nie jest ustawiony.",
+      "saved": "Klucz działa i jest zapisany ({hint}).",
+      "fromEnv": "Klucz jest ustawiony w pliku konfiguracyjnym .env ({hint}).",
+      "placeholder": "Wklej klucz API…",
+      "replacePlaceholder": "Wklej nowy klucz, żeby go zastąpić…",
+      "check": "Sprawdź i zapisz",
+      "remove": "Usuń klucz",
+      "howTo": "Klucz utworzysz bezpłatnie w Google Cloud: włącz „YouTube Data API v3” i dodaj klucz API w zakładce „Dane logowania”.",
+      "privacy": "Klucz jest przechowywany tylko na tym komputerze i wysyłany wyłącznie do Google.",
+      "quotaTitle": "Zużycie limitu",
+      "quotaHelp": "Google daje 10 000 jednostek dziennie (limit odnawia się o 9:00 czasu polskiego). Jedno wyszukiwanie kosztuje 100 jednostek, szczegóły 50 filmów — 1. Gdy limit się skończy, program wraca do pracy bez klucza.",
+      "usedToday": "Dziś zużyto {used} z {limit} jednostek",
+      "limitLabel": "Program użyje najwyżej:"
     }
   },
   "jobs": {
@@ -452,5 +488,67 @@
     "showSideBySide": "Było / będzie",
     "before": "Było",
     "after": "Będzie"
+  },
+  "trends": {
+    "direction": {
+      "new": "Nowy",
+      "up": "Rośnie",
+      "flat": "Stabilny",
+      "down": "Słabnie"
+    },
+    "directionHelp": {
+      "new": "Wcześniej nikt o tym nie pisał, w tym tygodniu pojawiło się kilka materiałów.",
+      "up": "W tym tygodniu materiałów jest wyraźnie więcej niż zwykle.",
+      "flat": "Mniej więcej tyle materiałów co w poprzednich tygodniach.",
+      "down": "W tym tygodniu materiałów jest mniej niż wcześniej."
+    },
+    "chartLabel": "Wykres: {n} materiałów w ciągu {days} dni",
+    "dayTip": "{n} mat. — {ago} dni temu",
+    "weeksAgo": "{n} tyg. temu",
+    "thisWeek": "ten tydzień",
+    "numbers": "{items} materiałów z {sources} źródeł, w tym {recent} z ostatniego tygodnia.",
+    "before": "Wcześniej średnio {avg} na tydzień.",
+    "refresh": "Przelicz trendy",
+    "refreshHelp": "Ponownie grupuje zebrane materiały — bez pobierania nowych (to robi „Odśwież analizę”).",
+    "none": "Na razie nie widać wyraźnych trendów.",
+    "noneHint": "Trend to temat, o którym pisze kilka różnych źródeł. Pojawią się po kolejnych analizach, gdy zbierze się więcej materiałów.",
+    "runFirst": "Uruchom „Odśwież analizę” na pulpicie — trendy liczą się na jej końcu.",
+    "back": "Wszystkie trendy",
+    "firstSeen": "Zauważony {when}",
+    "whyNow": "Dlaczego teraz",
+    "ideas": "Pomysły z tego trendu",
+    "noIdeas": "Żaden pomysł nie powstał jeszcze z tych materiałów. Kolejna analiza weźmie ten trend pod uwagę.",
+    "videos": "Filmy ({n})",
+    "articles": "Artykuły i wpisy ({n})",
+    "dashboardTitle": "Rosnące trendy",
+    "seeAll": "Wszystkie trendy"
+  },
+  "wizard": {
+    "title": "Witaj w YTCreator",
+    "titleAdd": "Dodaj kolejny kanał",
+    "subtitle": "Cztery krótkie kroki i program zacznie szukać tematów na Twoje filmy.",
+    "stepsLabel": "Kroki kreatora",
+    "steps": {
+      "ai": "AI na komputerze",
+      "channel": "Twój kanał",
+      "profile": "Profil kanału",
+      "start": "Pierwsza analiza"
+    },
+    "open": "Otwórz kreator",
+    "next": "Dalej",
+    "aiIntro": "Cała sztuczna inteligencja działa na Twoim komputerze — nic nie trafia do chmury. Potrzebny jest darmowy program Ollama i kilka modeli dobranych do Twojego sprzętu.",
+    "ollamaHelp": "Nie masz Ollamy? Pobierz ją za darmo, zainstaluj i wróć tutaj:",
+    "aiWaiting": "Uruchom Ollamę i pobierz modele, żeby przejść dalej.",
+    "channelTime": "Zwykle trwa to 1–3 minuty. Program czyta tytuły, opisy i napisy Twoich filmów.",
+    "profileIntro": "Tak widzimy kanał „{name}”. Popraw, co się nie zgadza — od tego zależy, jakie materiały i pomysły dostaniesz.",
+    "confirmProfile": "Zatwierdź i dalej",
+    "startTitle": "Szukanie źródeł i pierwsza analiza",
+    "startText": "Program sam znajdzie kanały YouTube i strony o Twojej tematyce, zbierze nowości, przeanalizuje zagraniczne filmy i zaproponuje tematy. Pierwszy raz trwa to zwykle 10–20 minut.",
+    "startRun": "Szukaj źródeł i analizuj",
+    "background": "Możesz przejść do pulpitu — analiza będzie trwać w tle, a wyniki pojawią się same.",
+    "doneTitle": "Gotowe!",
+    "doneText": "Pierwsza analiza zakończona. Zobacz propozycje tematów albo pulpit.",
+    "toDashboard": "Przejdź do pulpitu",
+    "toIdeas": "Zobacz pomysły"
   }
 }

@@ -82,7 +82,7 @@ export default function AiHardwareTab() {
 
 /* ---------------- Ollama ---------------- */
 
-function OllamaSection({ status }: { status: AiStatus }) {
+export function OllamaSection({ status }: { status: AiStatus }) {
   const qc = useQueryClient();
   const start = useMutation({
     mutationFn: api.startOllama,
@@ -119,7 +119,7 @@ function OllamaSection({ status }: { status: AiStatus }) {
 
 /* ---------------- Hardware ---------------- */
 
-function HardwareSection() {
+export function HardwareSection() {
   const { data: hw } = useHardware();
   if (!hw) return null;
   const gpu = hw.best_gpu;
@@ -158,7 +158,7 @@ function overridesOf(status: AiStatus): Partial<Record<Role, string>> {
   return out;
 }
 
-function ProfileSection({ status }: { status: AiStatus }) {
+export function ProfileSection({ status }: { status: AiStatus }) {
   const qc = useQueryClient();
   const save = useMutation({
     mutationFn: (profileId: string | null) => api.saveAi(profileId, overridesOf(status)),
@@ -235,7 +235,7 @@ interface PullState {
   error?: string;
 }
 
-function ModelsSection({ status }: { status: AiStatus }) {
+export function ModelsSection({ status }: { status: AiStatus }) {
   const qc = useQueryClient();
   const [pulls, setPulls] = useState<Record<string, PullState>>({});
   const running = status.ollama.running;
