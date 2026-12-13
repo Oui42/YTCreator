@@ -41,6 +41,9 @@ try {
         (Join-Path $root "packaging\ytcreator.spec")
     if ($LASTEXITCODE -ne 0) { throw "Pakowanie nie powiodło się." }
 } finally { Pop-Location }
+# PyInstaller's work folder holds a YTCreator.exe that cannot run (no _internal next to it) — remove it,
+# so only the real program in dist\YTCreator is left
+Remove-Item -Recurse -Force (Join-Path $root "build") -ErrorAction SilentlyContinue
 Write-Host "    Program: $(Join-Path $root 'dist\YTCreator\YTCreator.exe')"
 
 if ($NoInstaller) { return }
