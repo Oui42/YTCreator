@@ -108,5 +108,9 @@ scripts), API w `app/api/content.py`, zadania w tle `app/core/jobs.py` + SSE `/a
 (`truststore` w `app/main.py`). Strojenie progów (dopasowanie źródeł, trafność, duplikaty) — stałe na górze
 modułów agentów; zmiany odnotuj w dzienniku decyzji.
 
+Etap 2 (w toku, 2026-12-13): wiele kanałów (`/api/profiles`, przełącznik w menu), ChannelAnalyst (`agents/style.py`),
+utrzymanie źródeł i HN (`agents/maintenance.py`, `collectors/hn.py`), uczenie z odrzuceń (`services/feedback.py`),
+asystent edytora (`agents/assist.py`, diff w `frontend/src/lib/diff.ts`). Reddit odłożony (brak dostępu bez klucza).
+
 Dane w trakcie developmentu: `./.data/` (ustawione w `backend/.env`, plik poza repo; wzór w `.env.example`).
 Migracje: `backend/app/db/migrations/versions/` (alembic, uruchamiane automatycznie przy starcie).

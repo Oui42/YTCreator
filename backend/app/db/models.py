@@ -48,6 +48,8 @@ class ChannelProfile(SQLModel, table=True):
     typical_length_min: int = 10
     audience: str = ""
     style_notes: str = TextCol()
+    style_guide: dict[str, Any] = JsonCol(dict)  # ChannelAnalyst result, editable by the creator
+    style_analyzed_at: datetime | None = None
     status: str = "draft"  # draft | active
     profile_origin: str = "manual"  # auto | manual
     last_discovery_at: datetime | None = None
@@ -70,6 +72,8 @@ class OwnVideo(SQLModel, table=True):
     duration_s: int | None = None
     format: str | None = None
     transcript: str = TextCol()
+    summary: str = TextCol()  # ChannelAnalyst: what the video covers
+    topics: list[str] = JsonCol(list)
 
 
 class Source(SQLModel, table=True):

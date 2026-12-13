@@ -31,6 +31,7 @@ export default function App() {
         <Route path="filmy" element={<MaterialsPage key="video" kind="video" />} />
         <Route path="trendy" element={<PlaceholderPage page="trends" icon={TrendingUp} stage="stage3" />} />
         <Route path="kanal" element={<ChannelPage />} />
+        <Route path="kanal/nowy" element={<ChannelPage addNew />} />
         <Route path="ustawienia" element={<Navigate to="/ustawienia/ai" replace />} />
         <Route path="ustawienia/:tab" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />

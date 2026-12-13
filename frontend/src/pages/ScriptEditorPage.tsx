@@ -1,18 +1,20 @@
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { EditorView } from "@codemirror/view";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import CodeMirror from "@uiw/react-codemirror";
+import CodeMirror, { type ReactCodeMirrorRef, type ViewUpdate } from "@uiw/react-codemirror";
 import clsx from "clsx";
-import { ArrowLeft, Copy, Download, History, RefreshCw, Save, Sparkles } from "lucide-react";
+import { ArrowLeft, Copy, Download, History, RefreshCw, Save, Sparkles, Wand2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import { Link, useParams } from "react-router";
 import remarkGfm from "remark-gfm";
+import AssistDialog, { DiffView, type AssistTarget } from "../components/AssistDialog";
 import ScriptOptionsDialog from "../components/ScriptOptionsDialog";
 import { Badge, ErrorNote, ExternalLink, Modal, ProgressBar, Segmented, Spinner } from "../components/ui";
 import { t } from "../i18n";
 import { content, type Script, type ScriptDetail, type ScriptOptions } from "../lib/api";
 import { contentKeys, onScriptEvent, useActiveJob } from "../lib/events";
+import { diffLines, diffStats, locate, scriptSections } from "../lib/diff";
 import { formatDateTime, slugify } from "../lib/format";
 import { useResolvedTheme } from "../lib/theme";
 
@@ -62,6 +64,9 @@ export default function ScriptEditorPage() {
   const [viewing, setViewing] = useState<number | null>(null);
   const [regen, setRegen] = useState(false);
   const [notice, setNotice] = useState("");
+  const [assist, setAssist] = useState<AssistTarget | null>(null);
+  const [selection, setSelection] = useState<[number, number]>([0, 0]);
+  const editorRef = useRef<ReactCodeMirrorRef>(null);
   const loadedFor = useRef<string>("");
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
@@ -133,6 +138,11 @@ export default function ScriptEditorPage() {
       void qc.invalidateQueries({ queryKey: contentKeys.script(id) });
     },
   });
+  const onEditorUpdate = useCallback((u: ViewUpdate) => {
+    if (!u.selectionSet) return;
+    const { from, to } = u.state.selection.main;
+    setSelection([from, to]);
+  }, []);
   const isDark = useResolvedTheme() === "dark";
   const extensions = useMemo(() => [markdown({ base: markdownLanguage }), EditorView.lineWrapping], []);
 
@@ -144,6 +154,26 @@ export default function ScriptEditorPage() {
   const flashNotice = (msg: string) => {
     setNotice(msg);
     setTimeout(() => setNotice(""), 2500);
+  };
+  const sections = scriptSections(text);
+  const hasSelection = view !== "preview" && selection[1] - selection[0] > 1;
+  const openAssist = (from: number, to: number, extra?: Partial<AssistTarget>) =>
+    setAssist({ from, to, selection: text.slice(from, to), before: text.slice(0, from), after: text.slice(to), ...extra });
+  const applyAssist = (target: AssistTarget, replacement: string) => {
+    const current = editorRef.current?.view?.state.doc.toString() ?? text;
+    const range = locate(current, target.from, target.to, target.selection);
+    if (!range) {
+      flashNotice(t("assist.moved"));
+      return;
+    }
+    const view = editorRef.current?.view;
+    if (view) {
+      // a normal editor change: autosaved, and Ctrl+Z brings the old text back
+      view.dispatch({ changes: { from: range[0], to: range[1], insert: replacement } });
+    } else {
+      onChange(current.slice(0, range[0]) + replacement + current.slice(range[1]));
+    }
+    flashNotice(t("assist.applied"));
   };
   const exportMd = async () => {
     const filename = `${slugify(script.title)}.md`;
@@ -198,6 +228,35 @@ export default function ScriptEditorPage() {
             </option>
           ))}
         </select>
+        <button
+          type="button"
+          className="btn-secondary"
+          disabled={generating || !hasSelection}
+          title={hasSelection ? undefined : t("assist.selectFirst")}
+          onClick={() => openAssist(selection[0], selection[1])}
+        >
+          <Wand2 className="h-4 w-4" aria-hidden />
+          {t("assist.button")}
+        </button>
+        {sections.length > 0 && (
+          <select
+            className="input w-auto py-1.5"
+            value=""
+            disabled={generating}
+            aria-label={t("assist.section")}
+            onChange={(e) => {
+              const s = sections[Number(e.target.value)];
+              if (s) openAssist(s.from, s.to, { action: "section", label: t("assist.sectionTitle", { title: s.title }) });
+            }}
+          >
+            <option value="">{t("assist.section")}</option>
+            {sections.map((s, k) => (
+              <option key={s.from} value={k}>
+                {s.title}
+              </option>
+            ))}
+          </select>
+        )}
         <div className="ml-auto flex flex-wrap gap-2">
           <button type="button" className="btn-secondary" disabled={generating} onClick={() => setRegen(true)}>
             <RefreshCw className="h-4 w-4" aria-hidden />
@@ -250,8 +309,10 @@ export default function ScriptEditorPage() {
               {view !== "preview" && (
                 <div className="card overflow-hidden p-0">
                   <CodeMirror
+                    ref={editorRef}
                     value={text}
                     onChange={onChange}
+                    onUpdate={onEditorUpdate}
                     extensions={extensions}
                     theme={isDark ? "dark" : "light"}
                     minHeight="65vh"
@@ -321,8 +382,10 @@ export default function ScriptEditorPage() {
         )}
       </div>
 
+      <AssistDialog scriptId={id} target={assist} onClose={() => setAssist(null)} onAccept={applyAssist} />
       <VersionModal
         scriptId={id}
+        current={text}
         number={viewing}
         onClose={() => setViewing(null)}
         onRestore={async (md) => {
@@ -349,11 +412,13 @@ export default function ScriptEditorPage() {
 
 function VersionModal({
   scriptId,
+  current,
   number,
   onClose,
   onRestore,
 }: {
   scriptId: number;
+  current: string;
   number: number | null;
   onClose: () => void;
   onRestore: (md: string) => Promise<void>;
@@ -364,14 +429,35 @@ function VersionModal({
     enabled: number !== null,
   });
   const [busy, setBusy] = useState(false);
+  const [mode, setMode] = useState<"view" | "compare">("view");
+  const ops = useMemo(() => (data && mode === "compare" ? diffLines(data.content_md, current) : []), [data, mode, current]);
+  const stats = diffStats(ops);
   return (
     <Modal open={number !== null} onClose={onClose} title={t("editor.viewing", { n: number ?? 0 })} wide>
       {!data ? (
         <Spinner />
       ) : (
         <>
+          <div className="mb-3 flex flex-wrap items-center gap-3">
+            <Segmented
+              label={t("editor.compareMode")}
+              value={mode}
+              onChange={setMode}
+              options={[
+                { value: "view", label: t("editor.versionView") },
+                { value: "compare", label: t("editor.compare") },
+              ]}
+            />
+            {mode === "compare" && (
+              <span className="text-sm muted">
+                {data.content_md === current
+                  ? t("editor.compareSame")
+                  : t("editor.compareHelp", { n: data.number, added: stats.added, removed: stats.removed })}
+              </span>
+            )}
+          </div>
           <div className="max-h-[60vh] overflow-y-auto rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
-            <Markdown text={data.content_md} />
+            {mode === "compare" ? <DiffView ops={ops} className="text-sm" /> : <Markdown text={data.content_md} />}
           </div>
           <div className="mt-4 flex justify-end gap-2">
             <button type="button" className="btn-ghost" onClick={onClose}>

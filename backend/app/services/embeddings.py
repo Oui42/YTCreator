@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 from sqlmodel import Session, col, select
 
-from app.db.models import Embedding
+from app.db.models import Embedding, OwnVideo
 from app.db.session import get_engine
 from app.llm.profiles import Role
 from app.llm.service import embed_texts, from_blob, role_model, to_blob
@@ -43,6 +43,19 @@ async def ensure(kind: str, refs: list[tuple[int, str]], refresh: bool = False) 
                 out[ref_id] = vec
             s.commit()
     return out
+
+
+def own_video_text(v: OwnVideo) -> str:
+    """Text embedded for the creator's own video: title plus the ChannelAnalyst summary when known."""
+    return f"{v.title}. {v.summary}" if v.summary else v.title
+
+
+def forget(kind: str, ref_id: int) -> None:
+    """Drop cached vectors whose source text changed."""
+    with Session(get_engine()) as s:
+        for row in s.exec(select(Embedding).where(Embedding.kind == kind, Embedding.ref_id == ref_id)):
+            s.delete(row)
+        s.commit()
 
 
 async def embed_one(text: str) -> np.ndarray:

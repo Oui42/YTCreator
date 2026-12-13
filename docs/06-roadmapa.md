@@ -35,15 +35,20 @@ Zasada: każdy etap kończy się działającą, używalną aplikacją, którą u
 - Test na prawdziwych danych (kanał testowy): profil 1 min, pełna analiza ok. 10 min (33 źródła, 271 materiałów,
   30 filmów + 19 artykułów przeanalizowanych, 10 pomysłów), scenariusz ~5 min w ok. 2 min.
 
-### Etap 2 — Jakość i dopasowanie
-- [ ] Deduplikacja semantyczna, prefilter
-- [ ] **Wiele profili kanałów**: przełącznik w UI, „+ Dodaj kanał”, izolacja danych per profil
-- [ ] SourceScout v2: Reddit (wyszukiwarka subredditów), domeny z opisów filmów, utrzymanie źródeł
-      (wygasłe, słabe, zablokowane), okresowe ponowne odkrywanie
-- [ ] ChannelAnalyst (transkrypcje własnych filmów → styl, poruszone tematy) i użycie w Ideatorze/ScriptWriterze
-- [ ] Scoring pomysłów + ostrzeżenia o podobieństwie + uczenie się z odrzuceń (korekta wag)
-- [ ] Akcje AI w edytorze (zaznaczenie → propozycja z diffem), regeneracja sekcji, porównanie wersji
-- [ ] Reddit + Hacker News, Pulpit
+### Etap 2 — Jakość i dopasowanie (w toku, 2026-12-13)
+- [x] Deduplikacja semantyczna: ta sama wiadomość z kilku stron analizowana raz (`analyze.dedupe`, próg 0,92)
+- [x] **Wiele profili kanałów**: przełącznik w menu, „Dodaj kanał” (`/kanal/nowy`), zakładka Ustawienia → Kanał,
+      usuwanie kanału razem z jego danymi
+- [~] SourceScout v2: domeny z opisów dobrze pasujących filmów (propozycje), utrzymanie źródeł (wygasłe po 120 dniach
+      bez publikacji, słabe → propozycje; źródeł włączonych ręcznie nie rusza), ponowne odkrywanie co 7 dni przy analizie.
+      **Reddit odłożony** — publiczne JSON/RSS Reddita zwracają 403/404 bez klucza (do sprawdzenia: oficjalne API z kluczem)
+- [x] ChannelAnalyst: transkrypcje 6 własnych filmów → opis stylu (edytowalny na „Mój kanał”) + streszczenia filmów;
+      styl trafia do ScriptWritera i asystenta edytora, streszczenia do Ideatora i wykrywania duplikatów
+- [x] Uczenie się z decyzji o pomysłach: odrzucenia z powodem (kody), korekta wagi formatu (0,5–1,5), pomijanie tematów
+      podobnych do odrzuconych, informacja o korekcie przy pomyśle
+- [x] Akcje AI w edytorze (zaznaczenie → propozycja z podglądem zmian → „Zastąp”, Ctrl+Z cofa), przepisanie sekcji,
+      porównanie wersji z obecnym tekstem
+- [~] Hacker News (propozycja źródła, popularne wpisy dla słów kluczowych EN); Reddit — patrz wyżej
 
 ### Etap 3 — Trendy i automatyzacja
 - [ ] TrendAnalyst (klastry, dynamika, wykresy), ekran Trendy
@@ -86,6 +91,14 @@ Zasada: każdy etap kończy się działającą, używalną aplikacją, którą u
 | 2026-12-13 | Wyjście małych modeli czyszczone w kodzie (wstępy „Oto tekst…”, przypisy, wskazówki [EKRAN]); numery materiałów usuwane z uzasadnień pomysłów | Małe modele trzymają się formatu niedokładnie; źródła pokazujemy osobno |
 | 2026-12-13 | Źródła z dopasowaniem < 50% trafiają tylko do propozycji; pomysły tylko z materiałów o trafności ≥ 55 | Pierwszy test dał kilka źródeł spoza tematyki (fotografia, grawerowanie) |
 | 2026-12-13 | Kandydaci modeli dla „Średni GPU”: qwen3:4b / qwen3:14b / gemma3:12b / bge-m3 (`app/llm/profiles.py`) | gemma3:12b już był na maszynie i dobrze pisze po polsku; reszta do weryfikacji |
+| 2026-12-13 | Kilka kanałów w jednej bazie: aktywny profil w ustawieniach, wszystkie zapytania filtrują po nim; usunięcie kanału kasuje jego dane | Zasada „wszystko per profil”; prostsze niż osobne bazy |
+| 2026-12-13 | Reddit odłożony: publiczne `.json`/`.rss` zwracają 403/404 bez klucza; Hacker News przez Algolia API (bez klucza), domyślnie jako propozycja | Zasada „bez kluczy na start”; HN pasuje głównie do tematów technicznych |
+| 2026-12-13 | Utrzymanie źródeł: wygasłe po 120 dniach bez publikacji, średnia trafność < 30 z ≥ 5 materiałów → propozycje; włączone ręcznie (`stats.pinned`) nietykalne | Automat nie może cofać decyzji twórcy |
+| 2026-12-13 | Ponowne odkrywanie źródeł przy analizie, gdy ostatnie starsze niż 7 dni | Nowe kanały pojawiają się stale; tydzień to rozsądny koszt |
+| 2026-12-13 | ChannelAnalyst w zadaniu „Analiza kanału” (krok po profilu) + osobny przycisk; opis stylu jako edytowalne pola w `channel_profile.style_guide` | Styl ma być widoczny i poprawialny, nie ukryty w promptach |
+| 2026-12-13 | Uczenie z odrzuceń bez trenowania: mnożnik wagi formatu (Laplace, min. 3 decyzje), pomijanie pomysłów o podobieństwie ≥ 0,85 do odrzuconych z powodów tematycznych, ostrzeżenie (×0,8) od 0,75 | Przewidywalne, wyjaśnialne, działa od kilku decyzji |
+| 2026-12-13 | Asystent edytora strumieniuje NDJSON bezpośrednio z endpointu (nie przez kolejkę zadań), ale przez tę samą bramkę LLM z priorytetem interaktywnym; nic nie zapisuje — zmienia tylko „Zastąp” | Krótka, interaktywna operacja; scenariusz należy do użytkownika |
+| 2026-12-13 | Duplikaty artykułów: podobieństwo ≥ 0,92 do lepszego lub już przeanalizowanego → status `duplicate` | Ta sama premiera opisana przez 5 stron zjadała budżet analizy |
 
 ## Odpowiedzi użytkownika (2026-12-13)
 

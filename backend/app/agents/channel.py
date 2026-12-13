@@ -3,19 +3,23 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import statistics
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
+from app.agents import style
 from app.collectors import youtube
-from app.core.jobs import JobContext
+from app.core.jobs import JobCancelled, JobContext
 from app.db.models import ChannelProfile, OwnVideo, utcnow
 from app.db.session import get_engine
 from app.llm.profiles import Role
 from app.llm.service import chat_json, render_prompt, untrusted
 from app.services.profiles import FORMATS, set_active
+
+log = logging.getLogger(__name__)
 
 FormatName = Literal[
     "Tutorial",
@@ -156,7 +160,7 @@ async def analyze_channel(ctx: JobContext, url: str) -> dict[str, Any]:
     async with ctx.llm():
         ctx.check()
         proposal, _model = await chat_json(Role.MAIN, prompt, ProfileProposal, temperature=0.3)
-    ctx.progress(0.9, "Zapisuję propozycję profilu…", force=True)
+    ctx.progress(0.55, "Zapisuję propozycję profilu…", force=True)
 
     fmt_by_id = {vf.id: vf.format for vf in proposal.video_formats}
     durations = [v.duration_s for v in videos if v.duration_s]
@@ -186,4 +190,11 @@ async def analyze_channel(ctx: JobContext, url: str) -> dict[str, Any]:
         profile.updated_at = utcnow()
         s.add(profile)
         s.commit()
-    return {"profile_id": profile_id, "videos": len(videos)}
+    try:
+        style_stats = await style.analyze_style(ctx, profile_id, 0.6, 0.4)
+    except JobCancelled:
+        raise
+    except Exception as exc:  # noqa: BLE001 — the profile is useful without the style guide
+        log.warning("Analiza stylu nie powiodła się: %s", exc)
+        style_stats = {"error": str(exc)[:200]}
+    return {"profile_id": profile_id, "videos": len(videos), "style": style_stats}

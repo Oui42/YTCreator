@@ -88,6 +88,17 @@ Cel: twórca nie musi znać żadnych źródeł. Działa przy tworzeniu profilu i
 `relevance` → obniżona ocena i ewentualne wyłączenie (z informacją w UI); źródła zablokowane przez twórcę
 nigdy nie wracają.
 
+**Stan w etapie 2** (`agents/discovery.py`, `agents/maintenance.py`):
+- domeny z opisów filmów: liczone raz na kanał, tylko z filmów o trafności ≥ 60, min. 2 kanały, bez serwisów
+  społecznościowych/sklepów (lista `_SKIP_HOSTS`); strona z wykrytym RSS → propozycja,
+- Hacker News (`collectors/hn.py`, Algolia API) dodawany jako propozycja; zbiera wpisy z ≥ 20 punktami dla
+  4 pierwszych słów kluczowych EN,
+- Reddit — odłożony (publiczne endpointy bez klucza zwracają 403/404),
+- utrzymanie po każdym zbieraniu: brak publikacji > 120 dni → `stale`; po analizie: średnia trafność < 30
+  z ≥ 5 materiałów (60 dni) → `proposed`. Źródła dodane albo włączone ręcznie (`origin=user`, `stats.pinned`)
+  pomijane,
+- ponowne odkrywanie przy „Odśwież analizę”, gdy ostatnie było > 7 dni temu.
+
 ### 1. NewsScout (`fast`)
 - Wejście: nowe `item` typu article/post (tytuł, tekst przycięty do N tokenów, źródło).
 - Wyjście: `{summary_pl, tags[], relevance:0-100, key_points[], is_news:boolean, entities[]}`.
@@ -111,6 +122,14 @@ nigdy nie wracają.
   podsumowanie stylu (sposób zwracania się do widza, długość zdań, typowe zwroty, humor, struktura intro).
 - Style summary + 1–2 krótkie fragmenty transkrypcji jako przykłady stylu do promptu scenarzysty (few-shot).
 
+**Stan w etapie 2** (`agents/style.py`): 6 własnych filmów (połowa najpopularniejszych, połowa najnowszych);
+dla każdego `fast` robi notatki z początku i końca transkrypcji (`own_video_notes.md`: streszczenie, tematy,
+otwarcie, zakończenie, nawyki językowe, forma zwracania się), potem `main` składa opis stylu
+(`style_guide.md`). Forma „ty/wy” ustalana w kodzie większością notatek, zwroty filtrowane do ≤ 8 słów.
+Wynik w `channel_profile.style_guide` (edytowalne pola na „Mój kanał”), streszczenia w `own_video.summary`.
+`style_text()` zamienia go na tekst dla ScriptWritera i asystenta edytora; Ideator dostaje tytuły ze streszczeniami.
+Uruchamiany na końcu „Analizy kanału” i przyciskiem „Przeanalizuj mój styl”.
+
 ### 5. Ideator (`main`)
 - Wejście (kompaktowe, mieści się w kontekście profilu): profil kanału, `channel_insight`, top trendy,
   top nowości, top wybicia filmowe, ostatnio odrzucone pomysły (z powodami), już zapisane pomysły,
@@ -126,6 +145,12 @@ nigdy nie wracają.
   - `uniqueness` — 1 − max podobieństwo do własnych filmów,
   - `total` — ważona suma (wagi w ustawieniach; później korygowane odrzuceniami).
 - Generuje 2–3 partie po kilka pomysłów zamiast jednej długiej listy (małe modele lepiej trzymają jakość).
+
+**Uczenie się z decyzji (etap 2, `services/feedback.py`):** z ostatnich 120 dni — zapisane/zrobione pomysły vs
+odrzucone. Mnożnik formatu = 1 ± 0,5 według wygładzonego odsetka akceptacji (od 3 decyzji). Odrzucenia
+„za trudne” nie obciążają formatu ani tematu (tylko pracochłonność). Odrzucone z powodów tematycznych
+(`done`, `off`, `boring`) trafiają do promptu Ideatora („nie proponuj podobnych”) i odfiltrowują nowe pomysły
+o podobieństwie ≥ 0,85 (≥ 0,75 → ocena × 0,8). Mnożnik zapisywany jako `scores.learned`, UI to wyjaśnia.
 
 ### 6. ScriptWriter (`writer`) — tylko na żądanie
 - Wejście: pomysł + streszczenia jego źródeł + opcje (długość, format, ton, poziom) + styl kanału.
@@ -147,6 +172,11 @@ nigdy nie wracają.
 - Wejście: zaznaczony fragment + otaczający kontekst + akcja (przepisz/skróć/rozwiń/potoczniej/
   regeneruj sekcję) + opcjonalna instrukcja użytkownika.
 - Wyjście: nowy fragment (stream), pokazywany jako propozycja do akceptacji/odrzucenia.
+
+**Stan w etapie 2** (`agents/assist.py`, `POST /api/scripts/{id}/assist`): akcje popraw / skróć / rozwiń /
+prościej / bardziej w moim stylu / przepisz sekcję / własne polecenie; kontekst 1500 znaków przed i po.
+Odpowiedź strumieniowana NDJSON przez bramkę LLM z priorytetem interaktywnym. Edytor pokazuje zmiany słowo
+po słowie; „Zastąp” to zwykła zmiana w edytorze (autozapis, Ctrl+Z). Porównanie wersji: diff linii z obecnym tekstem.
 
 ## Szablon scenariusza (wyjście ScriptWriter)
 
@@ -229,8 +259,10 @@ Każde wywołanie LLM loguje: rolę, model, liczbę tokenów we/wy, czas, tokeny
 10. ideate            (main) Ideator + scoring + deduplikacja
 ```
 
-W etapie 1 (`agents/run.py`): odkrywanie źródeł (tylko gdy profil nie ma aktywnych) → zbieranie → prefiltr →
-szczegóły i transkrypcje wybranych filmów → NewsScout → VideoScout → Ideator. Kroki 8–9 — później.
+Stan w etapie 2 (`agents/run.py`): odkrywanie źródeł (gdy profil nie ma aktywnych albo minęło > 7 dni) →
+zbieranie (+ oznaczanie wygasłych źródeł) → prefiltr z deduplikacją artykułów (≥ 0,92) → szczegóły i
+transkrypcje wybranych filmów → NewsScout → VideoScout → przeniesienie słabych źródeł do propozycji → Ideator.
+Krok 8 — etap 3; krok 9 (ChannelAnalyst) działa przy analizie kanału i na przycisk.
 
 Grupowanie po rolach minimalizuje przeładowania modeli. Każdy krok raportuje postęp (`x/y`) do `job`.
 Kroki 5–6 mają twardy budżet (liczba elementów) z profilu, reszta czeka na kolejny przebieg.

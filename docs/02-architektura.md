@@ -95,14 +95,15 @@ Dane użytkownika: `%LOCALAPPDATA%\YTCreator\` → `ytcreator.db`, `cache/` (tra
 ```
 channel_profile   id, name, youtube_channel_id, channel_url, language, niche, subtopics[json],
                   keywords[json], search_languages[json], formats[json: {name, weight}],
-                  typical_length_min, audience, style_notes, profile_origin(auto|manual),
-                  last_discovery_at, created_at
+                  typical_length_min, audience, style_notes, style_guide[json: tone, address, opening,
+                  closing, phrases, pacing, explaining, avoid], style_analyzed_at, profile_origin(auto|manual),
+                  status(draft|active), last_discovery_at, last_run_at, created_at
 source            id, profile_id, type(rss|reddit|hn|yt_search|yt_channel|trends), name, config[json],
                   language, enabled, origin(discovered|catalog|user), status(active|proposed|blocked|stale),
                   score, score_reason, last_fetched_at, last_error, fetch_interval_min
 item              id, source_id, kind(article|post|video), external_id, url, title, author,
                   published_at, fetched_at, raw_text, lang, content_hash, cluster_id?, status
-                  (new|processed|ignored|error)
+                  (new|filtered|duplicate|analyzed|error)
 video_meta        item_id, channel_id, channel_title, duration_s, views, likes, comments,
                   thumbnail_url, outlier_score, transcript_status, transcript_path
 item_analysis     item_id, summary_pl, tags[json], relevance(0-100), key_points[json],
@@ -112,11 +113,10 @@ trend             id, profile_id, label, description, direction, score, first_se
 trend_item        trend_id, item_id
 trend_snapshot    trend_id, date, item_count, engagement_sum        # do wykresów dynamiki
 own_video         id, profile_id, youtube_id, title, description, published_at, views, likes,
-                  duration_s, transcript_path, topics[json]
-channel_insight   profile_id, covered_topics[json], best_formats[json], style_summary, updated_at
+                  duration_s, format, transcript, summary, topics[json]   # summary/topics: ChannelAnalyst
 idea              id, profile_id, run_id, title, angle, audience, format, effort(S|M|L),
-                  rationale, scores[json: freshness, potential, fit, uniqueness, total],
-                  similar_own_video_ids[json], status(new|saved|rejected|scripted), reject_reason,
+                  rationale, scores[json: fit, trend, novelty, format, learned, total],
+                  similar_own[json], status(new|saved|rejected|scripted), reject_reason(done|off|boring|hard|tekst),
                   origin(ai|user), created_at
 idea_source       idea_id, item_id | trend_id
 script            id, idea_id?, title, current_version_id, options[json], created_at, updated_at
@@ -147,7 +147,7 @@ Zasady:
 - Anulowanie: flaga sprawdzana między krokami + przerwanie strumienia HTTP do Ollamy.
 - Postęp i strumienie tekstu: Server-Sent Events `/api/events` i `/api/scripts/{id}/stream`.
 
-## API (stan po etapie 1)
+## API (stan w etapie 2)
 
 ```
 GET  /api/system/health | hardware | ai        PUT /api/system/ai
@@ -155,19 +155,24 @@ POST /api/system/ollama/start   POST /api/system/models/pull (SSE)   POST /api/s
 GET/PUT /api/app/settings       POST /api/desktop/show
 GET  /api/events                                 SSE: {type: job, job} | {type: script, script_id, event, text}
 GET  /api/jobs                  POST /api/jobs/{id}/cancel
+GET  /api/profiles   POST /api/profiles/{id}/activate   DELETE /api/profiles/{id} (kasuje dane kanału)
 GET  /api/profile               PUT /api/profile          POST /api/profile/analyze {url} → zadanie
+POST /api/profile/style → zadanie (ChannelAnalyst)
 GET  /api/sources               POST /api/sources {url}   PATCH /api/sources/{id} {status}
 POST /api/sources/discover → zadanie
-POST /api/runs → zadanie „Odśwież analizę” (odkrywanie, gdy brak źródeł → zbieranie → analiza → pomysły)
+POST /api/runs → zadanie „Odśwież analizę” (odkrywanie, gdy brak źródeł lub > 7 dni → zbieranie → analiza →
+                 utrzymanie źródeł → pomysły)
 GET  /api/materials?kind=article|video&days=&min_relevance=&sort=relevance|date|outlier&language=&q=
 GET  /api/ideas?status=new|saved|rejected|scripted|all     PATCH /api/ideas/{id} {status, reject_reason}
 GET  /api/scripts   GET /api/scripts/defaults   POST /api/scripts {idea_id | title, options} → {script, job}
 GET  /api/scripts/{id}   PUT /api/scripts/{id} {draft_md, status}   DELETE /api/scripts/{id}
 POST /api/scripts/{id}/versions   GET /api/scripts/{id}/versions/{n}
 POST /api/scripts/{id}/regenerate {options}   — najpierw zapisuje bieżący szkic jako wersję użytkownika
+POST /api/scripts/{id}/assist {action, selection, before, after, instruction} → NDJSON {t}… {done}|{error};
+     niczego nie zapisuje (zmianę wprowadza edytor po „Zastąp”)
 ```
 
-Planowane później: trendy, asystent fragmentów scenariusza (`assist`), diff wersji, wiele profili w UI.
+Planowane później: trendy (etap 3).
 
 ## Bezpieczeństwo i prywatność
 

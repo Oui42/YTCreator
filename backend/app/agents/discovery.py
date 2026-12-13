@@ -5,19 +5,21 @@ from __future__ import annotations
 import asyncio
 import logging
 import math
+import re
 import statistics
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import Any
+from urllib.parse import urlparse
 
 import numpy as np
 from pydantic import BaseModel, Field
-from sqlmodel import Session, select
+from sqlmodel import Session, col, select
 
 from app.collectors import catalog, web, youtube
 from app.core.jobs import JobContext
-from app.db.models import ChannelProfile, Source, utcnow
+from app.db.models import ChannelProfile, Item, ItemAnalysis, Source, VideoMeta, utcnow
 from app.db.session import get_engine
 from app.llm.profiles import Role
 from app.llm.service import chat_json, render_prompt
@@ -52,6 +54,47 @@ PROPOSED_PER_LANGUAGE = 6
 SITES_ACTIVE = 5
 ACTIVE_MIN_SIMILARITY = 0.50  # weaker matches are only proposed — the creator decides
 SITES_PROPOSED = 5
+LINKED_CANDIDATES = 6
+LINKED_MIN_COUNT = 2
+LINKED_MIN_RELEVANCE = 60
+_URL = re.compile(r"https?://[^\s<>\"')\]]+")
+_SKIP_HOSTS = (
+    "youtube.com",
+    "youtu.be",
+    "google.",
+    "facebook.com",
+    "instagram.com",
+    "twitter.com",
+    "x.com",
+    "tiktok.com",
+    "patreon.com",
+    "discord.gg",
+    "discord.com",
+    "linktr.ee",
+    "amazon.",
+    "amzn.",
+    "bit.ly",
+    "t.co",
+    "reddit.com",
+    "twitch.tv",
+    "linkedin.com",
+    "pinterest.",
+    "threads.net",
+    "ko-fi.com",
+    "buymeacoffee.com",
+    "paypal.",
+    "gumroad.com",
+    "spotify.com",
+    "apple.com",
+    "goo.gl",
+    "github.com",
+    "gofund.me",
+    "skillshare.",
+    "udemy.com",
+    "artstation.com",
+    "behance.net",
+    "tinyurl.com",
+)
 
 
 class Queries(BaseModel):
@@ -87,6 +130,30 @@ def score_channel(similarity: float, recent_90d: int, median_views: float, hits:
     activity = min(recent_90d / 6, 1.0)
     reach = min(max(math.log10(median_views + 10) / 5, 0.2), 1.0)
     return float(match**1.5 * (0.35 + 0.65 * activity) * reach * (1 + 0.08 * min(hits, 5)))
+
+
+def _host(url: str) -> str:
+    return urlparse(url).netloc.lower().removeprefix("www.")
+
+
+def linked_domains(profile_id: int, known: set[str]) -> list[tuple[str, int]]:
+    """Domains most often linked in descriptions of well-matching analysed videos (one count per channel)."""
+    with Session(get_engine()) as s:
+        rows = s.exec(
+            select(Item.raw_text, VideoMeta.channel_id)
+            .join(ItemAnalysis, col(ItemAnalysis.item_id) == col(Item.id))
+            .join(VideoMeta, col(VideoMeta.item_id) == col(Item.id))
+            .where(Item.profile_id == profile_id, ItemAnalysis.relevance >= LINKED_MIN_RELEVANCE)
+        ).all()
+    seen: dict[str, set[str]] = defaultdict(set)
+    for text, channel_id in rows:
+        for url in _URL.findall(text or ""):
+            host = _host(url)
+            if not host or "." not in host or host in known or any(skip in host for skip in _SKIP_HOSTS):
+                continue
+            seen[host].add(channel_id or "")
+    ranked = sorted(((h, len(ch)) for h, ch in seen.items()), key=lambda x: -x[1])
+    return [(h, n) for h, n in ranked if n >= LINKED_MIN_COUNT]
 
 
 async def _queries_for(profile: ChannelProfile, lang: str, ctx: JobContext) -> list[str]:
@@ -253,7 +320,23 @@ async def discover(ctx: JobContext, profile_id: int, start: float = 0.0, span: f
     verified.sort(key=lambda x: -x[1])
     ctx.check()
 
-    # 5. save
+    # 5. websites the best-matching foreign videos link to in their descriptions
+    step(0.8, "Sprawdzam strony polecane w opisach filmów…")
+    known_hosts = {_host(src.url) for src in existing.values()} | {_host(site.home) for site, *_ in verified}
+    linked: list[tuple[str, int, str, str]] = []
+    for host, count in linked_domains(profile_id, known_hosts)[:LINKED_CANDIDATES]:
+        feed_url = await asyncio.to_thread(web.discover_feed, f"https://{host}")
+        if not feed_url or ("rss", feed_url) in existing:
+            continue
+        try:
+            info = await asyncio.to_thread(web.fetch_feed, feed_url, 3)
+        except Exception:  # noqa: BLE001
+            continue
+        if info.entries:
+            linked.append((host, count, feed_url, info.title or host))
+    ctx.check()
+
+    # 6. save
     step(0.9, "Zapisuję znalezione źródła…")
     added_active = added_proposed = 0
     with Session(get_engine()) as s:
@@ -311,6 +394,39 @@ async def discover(ctx: JobContext, profile_id: int, start: float = 0.0, span: f
             )
             added_active += status == "active"
             added_proposed += status == "proposed"
+        for host, count, feed_url, title in linked:
+            s.add(
+                Source(
+                    profile_id=profile_id,
+                    type="rss",
+                    name=title[:80],
+                    url=f"https://{host}",
+                    external_id=feed_url,
+                    language=None,
+                    enabled=False,
+                    origin="discovered",
+                    status="proposed",
+                    score=0.0,
+                    score_reason=f"Podlinkowana w {count} opisach dobrze pasujących filmów",
+                )
+            )
+            added_proposed += 1
+        if ("hn", "hn") not in existing:
+            s.add(
+                Source(
+                    profile_id=profile_id,
+                    type="hn",
+                    name="Hacker News",
+                    url="https://news.ycombinator.com",
+                    external_id="hn",
+                    language="en",
+                    enabled=False,
+                    origin="catalog",
+                    status="proposed",
+                    score_reason="Popularne wpisy z Hacker News dla Twoich słów kluczowych (po angielsku)",
+                )
+            )
+            added_proposed += 1
         profile = s.get(ChannelProfile, profile_id)
         assert profile is not None
         profile.last_discovery_at = utcnow()

@@ -4,6 +4,7 @@ import { content, type Job } from "./api";
 
 export const contentKeys = {
   jobs: ["jobs"] as const,
+  profiles: ["profiles"] as const,
   profile: ["profile"] as const,
   sources: ["sources"] as const,
   materials: ["materials"] as const,
@@ -32,6 +33,11 @@ const FINISHED = new Set(["done", "failed", "cancelled"]);
 
 /** What to refresh when a job of a given type finishes. */
 function invalidateFor(qc: QueryClient, job: Job): void {
+  if (job.type === "channel") {
+    // analysing a channel may create a new profile and make it active — everything changes
+    void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== "jobs" });
+    return;
+  }
   const keys: readonly (readonly unknown[])[] = {
     channel: [contentKeys.profile],
     discovery: [contentKeys.sources, contentKeys.profile],
@@ -90,6 +96,10 @@ export function useActiveJob(type: string, refId?: number): Job | undefined {
 export function useLastJob(type: string): Job | undefined {
   const { data } = useJobs();
   return data?.find((j) => j.type === type);
+}
+
+export function useProfiles() {
+  return useQuery({ queryKey: contentKeys.profiles, queryFn: content.profiles });
 }
 
 export function useProfile() {

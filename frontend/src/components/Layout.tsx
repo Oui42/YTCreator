@@ -20,6 +20,7 @@ import { useLiveEvents } from "../lib/events";
 import AiStatusBadge from "./AiStatusBadge";
 import CloseDialog from "./CloseDialog";
 import JobBar from "./JobBar";
+import ProfileSwitcher from "./ProfileSwitcher";
 
 interface NavItem {
   to: string;
@@ -62,6 +63,8 @@ export default function Layout() {
             <div className="text-xs muted">{t("app.tagline")}</div>
           </div>
         </div>
+
+        <ProfileSwitcher />
 
         <nav className="flex-1 space-y-4 overflow-y-auto px-3" aria-label="Główne menu">
           {groups.map((group, i) => (

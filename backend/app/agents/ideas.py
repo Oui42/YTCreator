@@ -18,7 +18,8 @@ from app.db.models import ChannelProfile, Idea, IdeaSource, Item, ItemAnalysis, 
 from app.db.session import get_engine
 from app.llm.profiles import Role
 from app.llm.service import chat_json, render_prompt
-from app.services.embeddings import ensure
+from app.services.embeddings import ensure, own_video_text
+from app.services.feedback import learn, reason_label
 from app.services.profiles import FORMATS, format_weights
 
 log = logging.getLogger("ytcreator.ideas")
@@ -28,6 +29,9 @@ MIN_RELEVANCE = 55
 IDEAS_PER_RUN = 10
 DUPLICATE_OWN = 0.86  # similarity to an own video above which the idea is "already done"
 DUPLICATE_IDEA = 0.90
+REJECTED_DROP = 0.85  # this close to an idea the creator rejected for its topic → not proposed again
+REJECTED_WARN = 0.75  # closer than this → lower score
+REJECTED_IN_PROMPT = 12
 
 
 _REFS = re.compile(r"\s*\[(?:M)?\d+(?:\s*[,;]\s*(?:M)?\d+)*\]")
@@ -96,6 +100,7 @@ async def generate_ideas(
         profile = s.get(ChannelProfile, profile_id)
         assert profile is not None
         own = list(s.exec(select(OwnVideo).where(OwnVideo.profile_id == profile_id)))
+        feedback = learn(s, profile_id)
     weights = format_weights(profile)
     used_formats = {v.format for v in own if v.format} | set(weights)
     favorite = [{"name": n, "weight": w} for n, w in sorted(weights.items(), key=lambda kv: -kv[1])] or [
@@ -126,8 +131,17 @@ async def generate_ideas(
         audience=profile.audience,
         length=profile.typical_length_min,
         formats=favorite,
-        own_videos=[v.title for v in own[:40]],
+        own_videos=[
+            f"{v.title} — {v.summary}" if v.summary else v.title
+            for v in sorted(
+                own, key=lambda v: v.published_at.timestamp() if v.published_at else 0, reverse=True
+            )[:40]
+        ],
         materials=numbered,
+        rejected=[
+            f"{i.title} ({reason_label(i.reject_reason)})"
+            for i in feedback.rejected_topics[:REJECTED_IN_PROMPT]
+        ],
         count=IDEAS_PER_RUN,
         favorite_count=IDEAS_PER_RUN - novelty_count,
         novelty_count=novelty_count,
@@ -150,7 +164,12 @@ async def generate_ideas(
                 )
             )
         )
-    own_vecs = await ensure("own_video", [(v.id, v.title) for v in own if v.id is not None])
+    own_vecs = await ensure("own_video", [(v.id, own_video_text(v)) for v in own if v.id is not None])
+    rejected = feedback.rejected_topics
+    rejected_vecs = await ensure(
+        "idea", [(i.id, f"{i.title}. {i.angle}") for i in rejected if i.id is not None]
+    )
+    rejected_matrix = np.stack(list(rejected_vecs.values())) if rejected_vecs else None
     idea_vecs = await ensure(
         "idea", [(i.id, f"{i.title}. {i.angle}") for i in existing_ideas if i.id is not None]
     )
@@ -187,6 +206,15 @@ async def generate_ideas(
             if idea_matrix is not None and float((idea_matrix @ vec).max()) >= DUPLICATE_IDEA:
                 log.info("Pomijam powtórzony pomysł: %s", draft.title)
                 continue
+            near_rejected = float((rejected_matrix @ vec).max()) if rejected_matrix is not None else 0.0
+            if near_rejected >= REJECTED_DROP:
+                log.info("Pomijam pomysł podobny do odrzuconego: %s", draft.title)
+                continue
+            learned = feedback.format_bias.get(draft.format, 1.0) * feedback.effort_bias.get(
+                draft.effort, 1.0
+            )
+            if near_rejected >= REJECTED_WARN:
+                learned *= 0.8
             src_items = [
                 materials[i - 1] for i in dict.fromkeys(draft.source_ids) if 1 <= i <= len(materials)
             ]
@@ -194,6 +222,7 @@ async def generate_ideas(
             outliers = [m.outlier_score for _, _, m in src_items if m and m.outlier_score]
             trend = min(max(outliers, default=1.0) / 4, 1.0) if outliers else 0.4 + 0.1 * len(src_items)
             fmt_fit = weights.get(draft.format, 0) / 3 if not draft.novelty else 0.5
+            base_total = 0.4 * relevance + 0.25 * min(trend, 1.0) + 0.2 * (1 - max_own) + 0.15 * fmt_fit
             idea = Idea(
                 profile_id=profile_id,
                 run_id=run_id,
@@ -210,9 +239,8 @@ async def generate_ideas(
                     "trend": round(min(trend, 1.0), 2),
                     "novelty": round(1 - max(max_own, 0.0), 2),
                     "format": round(fmt_fit, 2),
-                    "total": round(
-                        0.4 * relevance + 0.25 * min(trend, 1.0) + 0.2 * (1 - max_own) + 0.15 * fmt_fit, 2
-                    ),
+                    "learned": round(learned, 2),
+                    "total": round(min(base_total * learned, 1.0), 2),
                 },
             )
             s.add(idea)

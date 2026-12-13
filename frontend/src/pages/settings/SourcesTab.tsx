@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Globe, PlaySquare, Plus, Search } from "lucide-react";
+import { Globe, MessagesSquare, PlaySquare, Plus, Search } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { Badge, ErrorNote, ExternalLink, ProgressBar, Segmented, Spinner } from "../../components/ui";
@@ -45,7 +45,8 @@ export default function SourcesTab() {
     );
 
   const list = (data ?? []).filter((s) => (tab === "blocked" ? s.status === "blocked" || s.status === "stale" : s.status === tab));
-  const count = (st: Tab) => (data ?? []).filter((s) => s.status === st).length;
+  const count = (st: Tab) =>
+    (data ?? []).filter((s) => s.status === st || (st === "blocked" && s.status === "stale")).length;
 
   return (
     <div className="space-y-5">
@@ -108,6 +109,8 @@ export default function SourcesTab() {
           <li key={s.id} className="flex items-center gap-3 px-5 py-3">
             {s.type === "yt_channel" ? (
               <PlaySquare className="h-5 w-5 shrink-0 text-red-500" aria-label={t("settings.sources.yt")} />
+            ) : s.type === "hn" ? (
+              <MessagesSquare className="h-5 w-5 shrink-0 text-orange-500" aria-label={t("settings.sources.hn")} />
             ) : (
               <Globe className="h-5 w-5 shrink-0 text-sky-500" aria-label={t("settings.sources.rss")} />
             )}

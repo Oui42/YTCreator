@@ -8,6 +8,7 @@ from typing import Any
 from pydantic import BaseModel, Field
 from sqlmodel import Session, col, select
 
+from app.agents.style import style_text
 from app.core.events import bus
 from app.core.jobs import JobContext
 from app.db.models import (
@@ -24,7 +25,7 @@ from app.db.models import (
 from app.db.session import get_engine
 from app.llm.profiles import Role
 from app.llm.service import chat_json, render_prompt, role_model, stream_text, untrusted
-from app.services.embeddings import embed_one, ensure
+from app.services.embeddings import embed_one, ensure, own_video_text
 
 WORDS_PER_MINUTE = 140
 TONES = {"casual": "luźny, przyjazny", "neutral": "rzeczowy, spokojny", "energetic": "energiczny, dynamiczny"}
@@ -86,7 +87,7 @@ async def _related_own(profile_id: int, text: str) -> list[OwnVideo]:
         own = list(s.exec(select(OwnVideo).where(OwnVideo.profile_id == profile_id)))
     if not own:
         return []
-    vecs = await ensure("own_video", [(v.id, v.title) for v in own if v.id is not None])
+    vecs = await ensure("own_video", [(v.id, own_video_text(v)) for v in own if v.id is not None])
     q = await embed_one(text)
     scored = sorted(((float(vecs[v.id] @ q), v) for v in own if v.id in vecs), key=lambda x: -x[0])
     return [v for sim, v in scored[:3] if sim >= 0.55]
@@ -141,7 +142,7 @@ async def write_script(ctx: JobContext, script_id: int) -> dict[str, Any]:
             "script_outline",
             channel_name=profile.name,
             niche=profile.niche,
-            style_notes=profile.style_notes,
+            style_notes=style_text(profile),
             audience=opts.get("audience") or profile.audience,
             title=title,
             angle=angle,
@@ -177,7 +178,7 @@ async def write_script(ctx: JobContext, script_id: int) -> dict[str, Any]:
                 "script_section",
                 channel_name=profile.name,
                 niche=profile.niche,
-                style_notes=profile.style_notes,
+                style_notes=style_text(profile),
                 audience=opts.get("audience") or profile.audience,
                 tone=tone,
                 title=title,

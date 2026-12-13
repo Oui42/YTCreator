@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import json
+import logging
+from collections.abc import AsyncIterator
 from datetime import timedelta
 from typing import Annotated, Any, Literal
 
@@ -11,8 +14,9 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func
 from sqlmodel import Session, col, delete, select
 
+from app.agents import assist, discovery, run, scripts
 from app.agents import channel as channel_agent
-from app.agents import discovery, run, scripts
+from app.agents import style as style_agent
 from app.collectors import web, youtube
 from app.core.events import bus
 from app.core.jobs import PRIORITY_INTERACTIVE, jobs
@@ -31,7 +35,9 @@ from app.db.models import (
     utcnow,
 )
 from app.db.session import get_session
-from app.services.profiles import FORMATS, active_profile, require_profile
+from app.services.profiles import FORMATS, active_profile, delete_profile, require_profile, set_active
+
+log = logging.getLogger("ytcreator.api")
 
 router = APIRouter(prefix="/api", tags=["content"])
 SessionDep = Annotated[Session, Depends(get_session)]
@@ -122,6 +128,52 @@ def get_profile(session: SessionDep) -> ProfileOut:
     )
 
 
+class ProfileSummary(BaseModel):
+    id: int
+    name: str
+    thumbnail_url: str | None
+    niche: str
+    status: str
+    active: bool
+
+
+@router.get("/profiles")
+def list_profiles(session: SessionDep) -> list[ProfileSummary]:
+    current = active_profile(session)
+    rows = session.exec(select(ChannelProfile).order_by(col(ChannelProfile.id)))
+    return [
+        ProfileSummary(
+            id=p.id or 0,
+            name=p.name,
+            thumbnail_url=p.thumbnail_url,
+            niche=p.niche,
+            status=p.status,
+            active=current is not None and p.id == current.id,
+        )
+        for p in rows
+    ]
+
+
+@router.post("/profiles/{profile_id}/activate")
+def activate_profile(profile_id: int, session: SessionDep) -> dict[str, bool]:
+    if session.get(ChannelProfile, profile_id) is None:
+        raise HTTPException(status_code=404, detail="Nie ma takiego profilu.")
+    set_active(session, profile_id)
+    return {"ok": True}
+
+
+@router.delete("/profiles/{profile_id}")
+def remove_profile(profile_id: int, session: SessionDep) -> dict[str, bool]:
+    if session.get(ChannelProfile, profile_id) is None:
+        raise HTTPException(status_code=404, detail="Nie ma takiego profilu.")
+    if session.exec(
+        select(Job.id).where(Job.profile_id == profile_id, col(Job.status).in_(["queued", "running"]))
+    ).first():
+        raise HTTPException(status_code=409, detail="Poczekaj, aż skończą się zadania tego kanału.")
+    delete_profile(session, profile_id)
+    return {"ok": True}
+
+
 class AnalyzeChannelIn(BaseModel):
     url: str = Field(min_length=3, max_length=300)
 
@@ -135,6 +187,19 @@ async def analyze_channel(body: AnalyzeChannelIn) -> Job:
         return await channel_agent.analyze_channel(ctx, url)
 
     return jobs.submit("channel", "Analiza kanału", fn, priority=PRIORITY_INTERACTIVE)
+
+
+@router.post("/profile/style")
+async def analyze_style(session: SessionDep) -> Job:
+    p = require_profile(session)
+    _busy("style", p.id)
+    pid = p.id
+    assert pid is not None
+
+    async def fn(ctx: Any) -> dict[str, Any]:
+        return await style_agent.analyze_style(ctx, pid)
+
+    return jobs.submit("style", "Analiza Twojego stylu", fn, profile_id=pid, priority=PRIORITY_INTERACTIVE)
 
 
 class FormatIn(BaseModel):
@@ -152,6 +217,7 @@ class ProfileUpdate(BaseModel):
     typical_length_min: int | None = Field(default=None, ge=1, le=120)
     audience: str | None = None
     style_notes: str | None = None
+    style_guide: dict[str, str | list[str]] | None = None
     status: Literal["draft", "active"] | None = None
 
 
@@ -208,6 +274,8 @@ def update_source(source_id: int, body: SourceUpdate, session: SessionDep) -> So
         raise HTTPException(status_code=404)
     src.status = body.status
     src.enabled = body.status == "active"
+    # the creator's choice wins: automatic upkeep never switches this source off again
+    src.stats = {**(src.stats or {}), "pinned": body.status == "active"}
     session.add(src)
     session.commit()
     session.refresh(src)
@@ -598,6 +666,42 @@ def get_version(script_id: int, number: int, session: SessionDep) -> ScriptVersi
     if v is None:
         raise HTTPException(status_code=404)
     return v
+
+
+class AssistIn(BaseModel):
+    action: assist.Action
+    selection: str = Field(min_length=1, max_length=assist.MAX_SELECTION)
+    before: str = Field(default="", max_length=20_000)
+    after: str = Field(default="", max_length=20_000)
+    instruction: str = Field(default="", max_length=500)
+
+
+@router.post("/scripts/{script_id}/assist")
+async def assist_script(script_id: int, body: AssistIn, session: SessionDep) -> StreamingResponse:
+    """Streams NDJSON: {"t": chunk}… then {"done": final text} or {"error": message}. Nothing is saved."""
+    p = require_profile(session)
+    script = session.get(Script, script_id)
+    if script is None or script.profile_id != p.id:
+        raise HTTPException(status_code=404)
+    if body.action == "custom" and not body.instruction.strip():
+        raise HTTPException(status_code=422, detail="Napisz, co zmienić.")
+
+    async def gen() -> AsyncIterator[str]:
+        parts: list[str] = []
+        try:
+            async for chunk in assist.rewrite(
+                p, script, body.action, body.selection, body.before, body.after, body.instruction
+            ):
+                parts.append(chunk)
+                yield json.dumps({"t": chunk}, ensure_ascii=False) + "\n"
+            yield (
+                json.dumps({"done": assist.finish("".join(parts), body.selection)}, ensure_ascii=False) + "\n"
+            )
+        except Exception as exc:  # noqa: BLE001 — reported to the editor, which keeps the original text
+            log.warning("Asystent edytora: %s", exc)
+            yield json.dumps({"error": "AI nie odpowiedziało. Sprawdź, czy silnik AI działa."}) + "\n"
+
+    return StreamingResponse(gen(), media_type="application/x-ndjson")
 
 
 @router.post("/scripts/{script_id}/regenerate")

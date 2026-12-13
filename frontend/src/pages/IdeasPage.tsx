@@ -69,6 +69,13 @@ function ScoreBar({ label, value }: { label: string; value?: number }) {
   );
 }
 
+/** Rejection reasons are stored as codes; older rows hold the label itself. */
+function reasonLabel(reason: string): string {
+  const key = `pages.ideas.reasons.${reason}`;
+  const label = t(key);
+  return label === key ? reason : label;
+}
+
 export function IdeaCard({ item, compact = false }: { item: IdeaWithSources; compact?: boolean }) {
   const { idea, sources, script_id } = item;
   const qc = useQueryClient();
@@ -125,7 +132,7 @@ export function IdeaCard({ item, compact = false }: { item: IdeaWithSources; com
             </p>
           )}
           {idea.status === "rejected" && idea.reject_reason && (
-            <p className="mt-2 text-sm muted">{t("pages.ideas.rejected", { reason: idea.reject_reason })}</p>
+            <p className="mt-2 text-sm muted">{t("pages.ideas.rejected", { reason: reasonLabel(idea.reject_reason) })}</p>
           )}
         </div>
         {idea.scores.total !== undefined && (
@@ -179,6 +186,11 @@ export function IdeaCard({ item, compact = false }: { item: IdeaWithSources; com
             <ScoreBar label={t("pages.ideas.scoreTrend")} value={idea.scores.trend} />
             <ScoreBar label={t("pages.ideas.scoreNovelty")} value={idea.scores.novelty} />
             <ScoreBar label={t("pages.ideas.scoreFormat")} value={idea.scores.format} />
+            {idea.scores.learned !== undefined && Math.abs(idea.scores.learned - 1) >= 0.05 && (
+              <p className="pt-1 text-xs muted">
+                {t(idea.scores.learned > 1 ? "pages.ideas.learnedUp" : "pages.ideas.learnedDown")}
+              </p>
+            )}
           </div>
         </div>
       )}
@@ -231,7 +243,7 @@ export function IdeaCard({ item, compact = false }: { item: IdeaWithSources; com
               type="button"
               className="btn-secondary justify-start"
               onClick={() => {
-                status.mutate({ s: "rejected", reason: t(`pages.ideas.reasons.${r}`) });
+                status.mutate({ s: "rejected", reason: r });
                 setRejecting(false);
               }}
             >

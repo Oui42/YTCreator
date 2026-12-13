@@ -196,9 +196,22 @@ export interface ChannelProfile {
   typical_length_min: number;
   audience: string;
   style_notes: string | null;
+  style_guide: StyleGuide;
+  style_analyzed_at: string | null;
   status: "draft" | "active";
   last_discovery_at: string | null;
   last_run_at: string | null;
+}
+
+export interface StyleGuide {
+  tone?: string;
+  address?: "ty" | "wy" | "bezosobowo";
+  opening?: string;
+  closing?: string;
+  phrases?: string[];
+  pacing?: string;
+  explaining?: string;
+  avoid?: string[];
 }
 
 export interface OwnVideo {
@@ -210,6 +223,8 @@ export interface OwnVideo {
   duration_s: number | null;
   format: string | null;
   transcript: string | null;
+  summary: string | null;
+  topics: string[] | null;
 }
 
 export interface ProfileResponse {
@@ -238,13 +253,14 @@ export type ProfileUpdate = Partial<
     | "typical_length_min"
     | "audience"
     | "style_notes"
+    | "style_guide"
     | "status"
   >
 >;
 
 export interface Source {
   id: number;
-  type: "yt_channel" | "rss";
+  type: "yt_channel" | "rss" | "hn";
   name: string;
   url: string;
   external_id: string;
@@ -294,7 +310,7 @@ export interface Idea {
   format: string;
   effort: "S" | "M" | "L";
   rationale: string;
-  scores: { fit?: number; trend?: number; novelty?: number; format?: number; total?: number };
+  scores: { fit?: number; trend?: number; novelty?: number; format?: number; learned?: number; total?: number };
   novelty: boolean;
   similar_own: { youtube_id: string; title: string; similarity: number }[];
   status: "new" | "saved" | "rejected" | "scripted";
@@ -363,7 +379,80 @@ function qs(params: Record<string, string | number | undefined>): string {
   return new URLSearchParams(entries.map(([k, v]) => [k, String(v)])).toString();
 }
 
+export interface ProfileSummary {
+  id: number;
+  name: string;
+  thumbnail_url: string | null;
+  niche: string;
+  status: "draft" | "active";
+  active: boolean;
+}
+
+export type AssistAction = "improve" | "shorten" | "expand" | "simplify" | "style" | "section" | "custom";
+
+export interface AssistRequest {
+  action: AssistAction;
+  selection: string;
+  before: string;
+  after: string;
+  instruction?: string;
+}
+
+/** Streams an AI rewrite of a fragment; resolves with the final, cleaned text. Nothing is saved server-side. */
+export async function assistStream(
+  scriptId: number,
+  body: AssistRequest,
+  onChunk: (text: string) => void,
+  signal: AbortSignal,
+): Promise<string> {
+  let res: Response;
+  try {
+    res = await fetch(`/api/scripts/${scriptId}/assist`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal,
+    });
+  } catch (e) {
+    if (signal.aborted) throw e;
+    throw new ApiError("Brak połączenia z aplikacją", 0);
+  }
+  if (!res.ok || !res.body) {
+    let detail = `HTTP ${res.status}`;
+    try {
+      const data = await res.json();
+      if (typeof data?.detail === "string") detail = data.detail;
+    } catch {
+      /* not JSON */
+    }
+    throw new ApiError(detail, res.status);
+  }
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += value;
+    let nl: number;
+    while ((nl = buffer.indexOf("\n")) >= 0) {
+      const line = buffer.slice(0, nl).trim();
+      buffer = buffer.slice(nl + 1);
+      if (!line) continue;
+      const msg = JSON.parse(line) as { t?: string; done?: string; error?: string };
+      if (msg.t) onChunk(msg.t);
+      if (msg.error) throw new ApiError(msg.error, 500);
+      if (msg.done !== undefined) return msg.done;
+    }
+  }
+  throw new ApiError("Odpowiedź AI urwała się", 500);
+}
+
 export const content = {
+  profiles: () => request<ProfileSummary[]>("/api/profiles"),
+  analyzeStyle: () => request<Job>("/api/profile/style", { method: "POST" }),
+  activateProfile: (id: number) => request<{ ok: boolean }>(`/api/profiles/${id}/activate`, { method: "POST" }),
+  deleteProfile: (id: number) => request<{ ok: boolean }>(`/api/profiles/${id}`, { method: "DELETE" }),
+
   jobs: () => request<Job[]>("/api/jobs?limit=30"),
   cancelJob: (id: number) => request<{ ok: boolean }>(`/api/jobs/${id}/cancel`, { method: "POST" }),
 

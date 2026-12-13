@@ -1,11 +1,12 @@
 import clsx from "clsx";
-import { Database, Tv } from "lucide-react";
-import { Link, NavLink, Navigate, useParams } from "react-router";
+import { Database } from "lucide-react";
+import { NavLink, Navigate, useParams } from "react-router";
 import EmptyState from "../../components/EmptyState";
 import PageHeader from "../../components/PageHeader";
 import { t } from "../../i18n";
 import AiHardwareTab from "./AiHardwareTab";
 import AppTab from "./AppTab";
+import ChannelsTab from "./ChannelsTab";
 import SourcesTab from "./SourcesTab";
 
 const tabs = [
@@ -43,13 +44,7 @@ export default function SettingsPage() {
       </nav>
       {tab === "ai" && <AiHardwareTab />}
       {tab === "aplikacja" && <AppTab />}
-      {tab === "kanal" && (
-        <EmptyState icon={Tv} text={t("settings.channelTab")}>
-          <Link to="/kanal" className="btn-primary">
-            {t("nav.channel")}
-          </Link>
-        </EmptyState>
-      )}
+      {tab === "kanal" && <ChannelsTab />}
       {tab === "zrodla" && <SourcesTab />}
       {tab === "dane" && <EmptyState icon={Database} text={t("settings.dataTab")} />}
     </>

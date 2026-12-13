@@ -1,11 +1,25 @@
-"""Active creator profile (multi-profile UI comes in stage 2; data is per profile already)."""
+"""Creator profiles: the active one, switching, and deleting a profile with all its data."""
 
 from __future__ import annotations
 
 from fastapi import HTTPException
-from sqlmodel import Session, select
+from sqlmodel import Session, col, delete, select
 
-from app.db.models import ChannelProfile
+from app.db.models import (
+    ChannelProfile,
+    Embedding,
+    Idea,
+    IdeaSource,
+    Item,
+    ItemAnalysis,
+    Job,
+    OwnVideo,
+    Run,
+    Script,
+    ScriptVersion,
+    Source,
+    VideoMeta,
+)
 from app.services.settings_store import get_value, set_value
 
 KEY_ACTIVE = "app.active_profile_id"
@@ -40,6 +54,37 @@ def require_profile(session: Session) -> ChannelProfile:
 
 def set_active(session: Session, profile_id: int) -> None:
     set_value(session, KEY_ACTIVE, profile_id)
+
+
+def delete_profile(session: Session, profile_id: int) -> None:
+    """Remove a profile and everything that belongs to it (sources, materials, ideas, scripts, history)."""
+    item_ids = list(session.exec(select(Item.id).where(Item.profile_id == profile_id)))
+    idea_ids = list(session.exec(select(Idea.id).where(Idea.profile_id == profile_id)))
+    own_ids = list(session.exec(select(OwnVideo.id).where(OwnVideo.profile_id == profile_id)))
+    script_ids = list(session.exec(select(Script.id).where(Script.profile_id == profile_id)))
+    stmts = [
+        delete(ScriptVersion).where(col(ScriptVersion.script_id).in_(script_ids)),
+        delete(Script).where(col(Script.profile_id) == profile_id),
+        delete(IdeaSource).where(col(IdeaSource.idea_id).in_(idea_ids)),
+        delete(Embedding).where(col(Embedding.kind) == "idea", col(Embedding.ref_id).in_(idea_ids)),
+        delete(Embedding).where(col(Embedding.kind) == "item", col(Embedding.ref_id).in_(item_ids)),
+        delete(Embedding).where(col(Embedding.kind) == "own_video", col(Embedding.ref_id).in_(own_ids)),
+        delete(Idea).where(col(Idea.profile_id) == profile_id),
+        delete(ItemAnalysis).where(col(ItemAnalysis.item_id).in_(item_ids)),
+        delete(VideoMeta).where(col(VideoMeta.item_id).in_(item_ids)),
+        delete(Item).where(col(Item.profile_id) == profile_id),
+        delete(Source).where(col(Source.profile_id) == profile_id),
+        delete(OwnVideo).where(col(OwnVideo.profile_id) == profile_id),
+        delete(Run).where(col(Run.profile_id) == profile_id),
+        delete(Job).where(col(Job.profile_id) == profile_id),
+        delete(ChannelProfile).where(col(ChannelProfile.id) == profile_id),
+    ]
+    for stmt in stmts:
+        session.exec(stmt)
+    session.commit()
+    if get_value(session, KEY_ACTIVE) == profile_id:
+        nxt = session.exec(select(ChannelProfile.id).order_by(col(ChannelProfile.id))).first()
+        set_value(session, KEY_ACTIVE, nxt)
 
 
 def profile_text(p: ChannelProfile) -> str:

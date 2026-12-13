@@ -1,26 +1,35 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { CheckCircle2, RefreshCw, Sparkles, Tv } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
-import { Link } from "react-router";
+import { CheckCircle2, RefreshCw, Sparkles, Tv, Wand2 } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Link, useNavigate } from "react-router";
 import PageHeader from "../components/PageHeader";
 import { Badge, ChipsInput, ErrorNote, ExternalLink, ProgressBar, Spinner } from "../components/ui";
 import { t } from "../i18n";
-import { content, type ChannelProfile, type FormatWeight, type ProfileResponse, type ProfileUpdate } from "../lib/api";
+import { content, type ChannelProfile, type FormatWeight, type ProfileResponse, type ProfileUpdate, type StyleGuide } from "../lib/api";
 import { contentKeys, useActiveJob, useLastJob, useProfile } from "../lib/events";
 import { formatDuration, formatViews, timeAgo } from "../lib/format";
 
-export default function ChannelPage() {
+export default function ChannelPage({ addNew = false }: { addNew?: boolean }) {
   const { data, isLoading, error } = useProfile();
   const job = useActiveJob("channel");
+  const navigate = useNavigate();
+  const startedHere = useRef(false);
+
+  // after adding another channel, show its profile once the analysis finishes
+  useEffect(() => {
+    if (addNew && job) startedHere.current = true;
+    if (addNew && !job && startedHere.current) void navigate("/kanal", { replace: true });
+  }, [addNew, job, navigate]);
 
   if (isLoading) return <Spinner />;
   if (error) return <ErrorNote error={error} />;
+  if (addNew) return <AddChannel running={!!job} another={!!data?.profile} />;
   if (!data?.profile || (job && !data.profile.niche)) return <AddChannel running={!!job} />;
   return <ProfileView data={data} profile={data.profile} />;
 }
 
-function AddChannel({ running }: { running: boolean }) {
+function AddChannel({ running, another = false }: { running: boolean; another?: boolean }) {
   const [url, setUrl] = useState("");
   const job = useActiveJob("channel");
   const last = useLastJob("channel");
@@ -33,8 +42,9 @@ function AddChannel({ running }: { running: boolean }) {
         <div className="mb-4 inline-flex rounded-full bg-accent-50 p-3 text-accent-600 dark:bg-accent-600/15 dark:text-accent-100">
           <Tv className="h-6 w-6" aria-hidden />
         </div>
-        <h2 className="text-xl font-semibold">{t("pages.channel.addTitle")}</h2>
+        <h2 className="text-xl font-semibold">{t(another ? "pages.channel.addAnotherTitle" : "pages.channel.addTitle")}</h2>
         <p className="mt-2 muted">{t("pages.channel.addText")}</p>
+        {another && <p className="mt-2 text-sm muted">{t("pages.channel.addAnotherText")}</p>}
         <form
           className="mt-6 flex gap-2"
           onSubmit={(e) => {
@@ -281,6 +291,8 @@ function ProfileView({ data, profile }: { data: ProfileResponse; profile: Channe
         </div>
       </section>
 
+      <StyleSection profile={profile} />
+
       <section className="card mt-6">
         <h2 className="text-lg font-semibold">{t("pages.channel.videos", { count: data.videos.length })}</h2>
         <p className="mb-3 text-sm muted">{t("pages.channel.videosHelp")}</p>
@@ -303,6 +315,7 @@ function ProfileView({ data, profile }: { data: ProfileResponse; profile: Channe
                   {v.published_at && ` · ${timeAgo(v.published_at)}`}
                   {v.transcript && ` · ${t("pages.channel.transcript")}`}
                 </div>
+                {v.summary && <div className="truncate text-sm muted">{v.summary}</div>}
               </div>
               {v.format && <Badge>{v.format}</Badge>}
             </li>
@@ -310,5 +323,90 @@ function ProfileView({ data, profile }: { data: ProfileResponse; profile: Channe
         </ul>
       </section>
     </>
+  );
+}
+
+const STYLE_TEXT_FIELDS = ["tone", "opening", "closing", "pacing", "explaining"] as const;
+
+/** ChannelAnalyst result: how the creator talks. Scripts are written to match it; every field is editable. */
+function StyleSection({ profile }: { profile: ChannelProfile }) {
+  const qc = useQueryClient();
+  const [guide, setGuide] = useState<StyleGuide | null>(null);
+  const styleJob = useActiveJob("style");
+  const channelJob = useActiveJob("channel");
+  const running = styleJob ?? channelJob;
+  const current = guide ?? profile.style_guide ?? {};
+  const empty = !Object.values(profile.style_guide ?? {}).some((v) => (Array.isArray(v) ? v.length : v));
+
+  useEffect(() => setGuide(null), [profile.id, profile.style_analyzed_at]);
+
+  const save = useMutation({
+    mutationFn: () => content.updateProfile({ style_guide: current }),
+    onSuccess: (p) => {
+      qc.setQueryData<ProfileResponse>(contentKeys.profile, (old) => (old ? { ...old, profile: p } : old));
+      setGuide(null);
+    },
+  });
+  const analyze = useMutation({ mutationFn: content.analyzeStyle });
+  const set = <K extends keyof StyleGuide>(key: K, value: StyleGuide[K]) => setGuide({ ...current, [key]: value });
+
+  return (
+    <section className="card mt-6 space-y-5">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h2 className="text-lg font-semibold">{t("pages.channel.styleTitle")}</h2>
+          <p className="text-sm muted">
+            {t("pages.channel.styleHelp")}
+            {profile.style_analyzed_at && ` ${t("pages.channel.styleAnalyzed", { when: timeAgo(profile.style_analyzed_at) })}`}
+          </p>
+        </div>
+        <button type="button" className="btn-secondary shrink-0" disabled={!!running} onClick={() => analyze.mutate()}>
+          {running ? <Spinner /> : <Wand2 className="h-4 w-4" aria-hidden />}
+          {t(empty ? "pages.channel.styleAnalyze" : "pages.channel.styleReanalyze")}
+        </button>
+      </div>
+      <ErrorNote error={analyze.error} />
+      {empty && !running ? (
+        <p className="muted">{t("pages.channel.styleEmpty")}</p>
+      ) : (
+        <>
+          <div className="grid gap-5 md:grid-cols-2">
+            {STYLE_TEXT_FIELDS.map((key) => (
+              <Field key={key} label={t(`pages.channel.styleFields.${key}`)}>
+                <textarea className="input min-h-16" value={current[key] ?? ""} onChange={(e) => set(key, e.target.value)} />
+              </Field>
+            ))}
+            <Field label={t("pages.channel.styleFields.address")}>
+              <select
+                className="input"
+                value={current.address ?? "ty"}
+                onChange={(e) => set("address", e.target.value as StyleGuide["address"])}
+              >
+                <option value="ty">{t("pages.channel.address.ty")}</option>
+                <option value="wy">{t("pages.channel.address.wy")}</option>
+                <option value="bezosobowo">{t("pages.channel.address.bezosobowo")}</option>
+              </select>
+            </Field>
+          </div>
+          <Field label={t("pages.channel.styleFields.phrases")} help={t("pages.channel.phrasesHelp")}>
+            <ChipsInput label={t("pages.channel.styleFields.phrases")} value={current.phrases ?? []} onChange={(v) => set("phrases", v)} />
+          </Field>
+          <Field label={t("pages.channel.styleFields.avoid")}>
+            <ChipsInput label={t("pages.channel.styleFields.avoid")} value={current.avoid ?? []} onChange={(v) => set("avoid", v)} />
+          </Field>
+          <div className="flex items-center gap-3 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+            <button type="button" className="btn-primary" disabled={!guide || save.isPending} onClick={() => save.mutate()}>
+              {t("common.save")}
+            </button>
+            {guide && (
+              <button type="button" className="btn-ghost" onClick={() => setGuide(null)}>
+                {t("common.cancel")}
+              </button>
+            )}
+            <ErrorNote error={save.error} />
+          </div>
+        </>
+      )}
+    </section>
   );
 }

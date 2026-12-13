@@ -115,7 +115,7 @@
       "scoreNovelty": "Nowość dla Twojego kanału",
       "scoreFormat": "Twój ulubiony format",
       "rejectTitle": "Dlaczego odrzucasz?",
-      "rejectHelp": "To pomaga AI lepiej dobierać tematy.",
+      "rejectHelp": "AI zapamięta Twój wybór: nie zaproponuje podobnych tematów, a rzadziej — formatów, których nie chcesz.",
       "reasons": {
         "done": "Już to nagrałem",
         "off": "Nie pasuje do kanału",
@@ -123,7 +123,9 @@
         "hard": "Za trudny do zrobienia",
         "other": "Inny powód"
       },
-      "rejected": "Odrzucono: {reason}"
+      "rejected": "Odrzucono: {reason}",
+      "learnedUp": "Ocena podniesiona, bo podobne pomysły zwykle zostawiasz.",
+      "learnedDown": "Ocena obniżona na podstawie pomysłów, które wcześniej odrzuciłeś."
     },
     "scripts": {
       "title": "Scenariusze",
@@ -185,14 +187,38 @@
       "weightOff": "Nie używam",
       "length": "Typowa długość filmu (min)",
       "audience": "Widzowie",
-      "style": "Twój styl (używany przy pisaniu scenariuszy)",
+      "style": "Dodatkowe uwagi o stylu",
       "videos": "Twoje filmy ({count})",
       "videosHelp": "Na ich podstawie powstał profil. Pomysły podobne do tych filmów są pomijane.",
       "format": "Format",
       "transcript": "z transkrypcją",
       "subscribers": "subskrypcji",
       "addLanguage": "+ język",
-      "confirmed": "Profil zatwierdzony"
+      "confirmed": "Profil zatwierdzony",
+      "addAnotherTitle": "Dodaj kolejny kanał",
+      "addAnotherText": "Każdy kanał ma własny profil, źródła, pomysły i scenariusze. Między kanałami przełączasz się w menu po lewej.",
+      "styleTitle": "Twój styl",
+      "styleHelp": "AI opisało, jak mówisz w swoich filmach — scenariusze będą pisane tak, żeby brzmiały jak Ty. Popraw, jeśli coś się nie zgadza.",
+      "styleAnalyzed": "Przeanalizowano {when}.",
+      "styleAnalyze": "Przeanalizuj mój styl",
+      "styleReanalyze": "Przeanalizuj ponownie",
+      "styleEmpty": "Jeszcze nie znamy Twojego stylu. Kliknij przycisk — AI przeczyta transkrypcje kilku Twoich filmów (zajmie to 1–2 minuty).",
+      "styleFields": {
+        "tone": "Ton",
+        "opening": "Jak zaczynasz film",
+        "closing": "Jak kończysz film",
+        "pacing": "Tempo i budowa",
+        "explaining": "Jak tłumaczysz",
+        "address": "Jak zwracasz się do widza",
+        "phrases": "Twoje charakterystyczne zwroty",
+        "avoid": "Czego unikać w scenariuszach"
+      },
+      "address": {
+        "ty": "Na „Ty”",
+        "wy": "Na „Wy”",
+        "bezosobowo": "Bezosobowo"
+      },
+      "phrasesHelp": "Scenariusz użyje ich z umiarem, tam gdzie pasują."
     }
   },
   "settings": {
@@ -290,10 +316,20 @@
       "error": "Ostatnio błąd: {error}",
       "emptyActive": "Brak aktywnych źródeł. Kliknij „Szukaj nowych źródeł” albo uruchom analizę — aplikacja znajdzie je sama.",
       "emptyOther": "Brak.",
-      "needProfile": "Najpierw dodaj swój kanał w zakładce „Mój kanał”."
+      "needProfile": "Najpierw dodaj swój kanał w zakładce „Mój kanał”.",
+      "hn": "Hacker News"
     },
     "channelTab": "Profil kanału edytujesz na stronie „Mój kanał”.",
-    "dataTab": "Twoje dane (profil, źródła, materiały, pomysły i scenariusze) są zapisane lokalnie na tym komputerze."
+    "dataTab": "Twoje dane (profil, źródła, materiały, pomysły i scenariusze) są zapisane lokalnie na tym komputerze.",
+    "channels": {
+      "title": "Twoje kanały",
+      "help": "Każdy kanał ma osobne źródła, materiały, pomysły i scenariusze.",
+      "active": "aktywny",
+      "activate": "Przełącz",
+      "delete": "Usuń",
+      "deleteConfirm": "Usunąć kanał „{name}” razem z jego źródłami, materiałami, pomysłami i scenariuszami? Tego nie da się cofnąć.",
+      "add": "Dodaj kanał"
+    }
   },
   "jobs": {
     "cancel": "Anuluj",
@@ -351,7 +387,12 @@
     "fromIdea": "Pomysł",
     "sources": "Źródła",
     "checkNote": "Fragmenty oznaczone „[do sprawdzenia]” sprawdź przed nagraniem.",
-    "restoreNote": "Przed przywróceniem wersji {n}"
+    "restoreNote": "Przed przywróceniem wersji {n}",
+    "compareMode": "Widok wersji",
+    "versionView": "Podgląd",
+    "compare": "Porównaj z obecnym tekstem",
+    "compareSame": "Ta wersja jest taka sama jak obecny tekst.",
+    "compareHelp": "Na czerwono tekst z wersji #{n}, którego już nie ma; na zielono to, co jest teraz (+{added} / −{removed} słów)."
   },
   "materials": {
     "newsEmpty": "Brak nowości. Uruchom analizę na Pulpicie, a pojawią się tu streszczenia artykułów z Twojej niszy.",
@@ -373,5 +414,43 @@
     "noTranscript": "bez transkrypcji — analiza z tytułu i opisu",
     "watch": "Obejrzyj na YouTube",
     "read": "Czytaj artykuł"
+  },
+  "profiles": {
+    "label": "Kanał",
+    "switch": "Zmień kanał",
+    "add": "Dodaj kanał",
+    "manage": "Zarządzaj kanałami",
+    "none": "Brak kanału",
+    "draft": "do potwierdzenia"
+  },
+  "assist": {
+    "button": "Popraw z AI",
+    "title": "Popraw zaznaczony fragment",
+    "selectFirst": "Zaznacz fragment tekstu w edytorze",
+    "selected": "Zaznaczony fragment",
+    "section": "Przepisz sekcję…",
+    "sectionTitle": "Nowa wersja sekcji „{title}”",
+    "actions": {
+      "improve": "Popraw",
+      "shorten": "Skróć",
+      "expand": "Rozwiń",
+      "simplify": "Prościej",
+      "style": "Bardziej w moim stylu"
+    },
+    "custom": "Zrób to",
+    "customPlaceholder": "Albo napisz, co zmienić, np. „dodaj przykład z Blendera”",
+    "writing": "AI pisze propozycję…",
+    "stop": "Zatrzymaj",
+    "reviewHelp": "AI dodaje {added} słów i usuwa {removed}. Nic się nie zmieni, dopóki nie klikniesz „Zastąp”.",
+    "keep": "Zostaw mój tekst",
+    "retry": "Inna propozycja",
+    "accept": "Zastąp",
+    "applied": "Zastąpiono — Ctrl+Z cofa zmianę",
+    "moved": "Ten fragment zmienił się w międzyczasie — zaznacz go jeszcze raz.",
+    "show": "Widok propozycji",
+    "showChanges": "Zmiany",
+    "showSideBySide": "Było / będzie",
+    "before": "Było",
+    "after": "Będzie"
   }
 }

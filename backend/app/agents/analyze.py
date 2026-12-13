@@ -7,6 +7,7 @@ import logging
 from datetime import timedelta
 from typing import Any
 
+import numpy as np
 from pydantic import BaseModel, Field
 from sqlmodel import Session, col, select
 
@@ -26,6 +27,7 @@ log = logging.getLogger("ytcreator.analyze")
 
 PREFILTER_DAYS = 30
 MIN_SIMILARITY = 0.38  # bge-m3 cosine; unrelated texts usually score ≤ 0.35
+DUPLICATE_ITEM = 0.92  # two articles this similar describe the same news
 CHUNK_CHARS = 9000
 
 
@@ -66,6 +68,38 @@ def _sim_norm(sim: float) -> float:
     return min(max((sim - 0.3) / 0.35, 0.0), 1.0)
 
 
+def item_text(item: Item) -> str:
+    return f"{item.title}. {(item.raw_text or '')[:400]}"
+
+
+def _item_texts(ids: list[int | None]) -> list[tuple[int, str]]:
+    if not ids:
+        return []
+    with Session(get_engine()) as s:
+        items = s.exec(select(Item).where(col(Item.id).in_(ids))).all()
+    return [(i.id, item_text(i)) for i in items if i.id is not None]
+
+
+def dedupe(
+    scored: list[tuple[float, int]],
+    vecs: dict[int, np.ndarray],
+    seen: list[np.ndarray],
+    threshold: float = DUPLICATE_ITEM,
+) -> tuple[list[tuple[float, int]], list[int]]:
+    """Best first: drop an item when it says the same as a better one or as something already analysed."""
+    kept: list[tuple[float, int]] = []
+    dropped: list[int] = []
+    pool = list(seen)
+    for score, item_id in sorted(scored, reverse=True):
+        vec = vecs[item_id]
+        if pool and float((np.stack(pool) @ vec).max()) >= threshold:
+            dropped.append(item_id)
+            continue
+        kept.append((score, item_id))
+        pool.append(vec)
+    return kept, dropped
+
+
 async def prefilter(ctx: JobContext, profile_id: int) -> dict[str, list[int]]:
     """Score new items by similarity to the profile; pick the best within the per-run budget."""
     from app.db.models import utcnow
@@ -80,9 +114,19 @@ async def prefilter(ctx: JobContext, profile_id: int) -> dict[str, list[int]]:
             .where(Item.profile_id == profile_id, Item.status == "new")
         ).all()
         rows = [(i, m) for i, m in rows if i.published_at is None or i.published_at >= since]
+        analyzed_ids = list(
+            s.exec(
+                select(Item.id).where(
+                    Item.profile_id == profile_id,
+                    Item.kind == "article",
+                    Item.status == "analyzed",
+                    col(Item.fetched_at) >= since,
+                )
+            )
+        )
     if not rows:
         return {"articles": [], "videos": []}
-    vecs = await ensure("item", [(i.id, f"{i.title}. {(i.raw_text or '')[:400]}") for i, _ in rows])  # type: ignore[misc]
+    vecs = await ensure("item", [(i.id, item_text(i)) for i, _ in rows if i.id is not None])
     pvec = await embed_one(profile_text(profile))
     art_budget, vid_budget = budgets()
 
@@ -105,7 +149,18 @@ async def prefilter(ctx: JobContext, profile_id: int) -> dict[str, list[int]]:
                 scored_articles.append((sim, item.id))
             s.add(row)
         s.commit()
-    articles = [i for _, i in sorted(scored_articles, reverse=True)[:art_budget]]
+    # the same news is often published by several sites — analyse it once
+    analyzed_vecs = await ensure("item", _item_texts(analyzed_ids))
+    unique_articles, duplicates = dedupe(scored_articles, vecs, list(analyzed_vecs.values()))
+    if duplicates:
+        with Session(get_engine()) as s:
+            for item_id in duplicates:
+                dup = s.get(Item, item_id)
+                if dup:
+                    dup.status = "duplicate"
+                    s.add(dup)
+            s.commit()
+    articles = [i for _, i in unique_articles[:art_budget]]
     videos = [i for _, i in sorted(scored_videos, reverse=True)[:vid_budget]]
     return {"articles": articles, "videos": videos}
 

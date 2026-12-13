@@ -11,13 +11,15 @@ from typing import Any
 
 from sqlmodel import Session, col, select
 
-from app.collectors import web, youtube
+from app.agents import maintenance
+from app.collectors import hn, web, youtube
 from app.core.jobs import JobContext
-from app.db.models import Item, Source, VideoMeta, utcnow
+from app.db.models import ChannelProfile, Item, Source, VideoMeta, utcnow
 from app.db.session import get_engine
 
 log = logging.getLogger("ytcreator.collect")
 MAX_AGE_DAYS = 45
+HN_QUERIES = 4
 
 
 def outlier_score(
@@ -40,9 +42,12 @@ async def collect(ctx: JobContext, profile_id: int, start: float = 0.0, span: fl
                 )
             )
         )
+        profile = s.get(ChannelProfile, profile_id)
+        hn_queries = (profile.keywords_en or profile.keywords)[:HN_QUERIES] if profile else []
     total = len(sources)
     done = 0
     counts = {"new": 0, "updated": 0, "errors": 0}
+    newest: dict[int, datetime | None] = {}
     sem = asyncio.Semaphore(6)
     cutoff = utcnow() - timedelta(days=MAX_AGE_DAYS)
 
@@ -51,12 +56,23 @@ async def collect(ctx: JobContext, profile_id: int, start: float = 0.0, span: fl
         async with sem:
             ctx.check()
             try:
+                dates: list[datetime] = []
                 if src.type == "yt_channel":
                     entries = await asyncio.to_thread(youtube.channel_rss, src.external_id)
+                    dates = [e.published_at for e in entries if e.published_at]
                     _store_videos(profile_id, src, entries, cutoff, counts)
                 elif src.type == "rss":
                     info = await asyncio.to_thread(web.fetch_feed, src.external_id, 40)
+                    dates = [e.published_at for e in info.entries if e.published_at]
                     _store_articles(profile_id, src, info.entries, cutoff, counts)
+                elif src.type == "hn":
+                    found: dict[str, web.FeedEntry] = {}
+                    for q in hn_queries:
+                        for e in await asyncio.to_thread(hn.search_stories, q, MAX_AGE_DAYS, 15):
+                            found.setdefault(e.url, e)
+                    _store_articles(profile_id, src, list(found.values()), cutoff, counts)
+                if src.id is not None:
+                    newest[src.id] = max(dates) if dates else None
                 _mark(src.id, None)
             except Exception as exc:  # noqa: BLE001 — one broken source never stops the run
                 counts["errors"] += 1
@@ -66,6 +82,7 @@ async def collect(ctx: JobContext, profile_id: int, start: float = 0.0, span: fl
             ctx.progress(start + span * done / max(total, 1), f"Pobieram nowości ze źródeł ({done}/{total})…")
 
     await asyncio.gather(*(one(src) for src in sources))
+    counts["stale"] = maintenance.mark_stale(profile_id, newest)
     return counts
 
 

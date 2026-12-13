@@ -83,8 +83,18 @@ potem materiały źródłowe. Status sprzętu/modelu w rogu (zielony/żółty/cz
   - przy nagłówku sekcji: „Wygeneruj tę sekcję ponownie”,
   - checklista „Do weryfikacji” klikalna,
   - Historia: lista wersji (AI/użytkownik, data), podgląd, porównanie dwóch wersji, przywrócenie.
+  - **Stan w etapie 2:** zamiast pływającego menu jest przycisk „Popraw z AI” (aktywny po zaznaczeniu) i lista
+    „Przepisz sekcję…”; okno pokazuje tekst powstający na żywo, potem zmiany słowo po słowie (zielone dodane,
+    czerwone usunięte) z przyciskami Zastąp · Inna propozycja · Zostaw mój tekst. W historii wersja może być
+    porównana z obecnym tekstem (porównanie dwóch dowolnych wersji — później).
 - Autozapis szkicu co kilka sekund; ostrzeżenie przy zamykaniu, jeśli zapis się nie udał.
 - Później: tryb promptera (duża czcionka, przewijanie, tylko teksty „Mówię”).
+
+### Wiele kanałów (etap 2)
+- Przełącznik kanału na górze menu (avatar + nazwa); lista kanałów, „Dodaj kanał”, „Zarządzaj kanałami”.
+- Przełączenie przeładowuje wszystkie dane i wraca na Pulpit. Ustawienia → Kanał: lista, przełącz, usuń
+  (z potwierdzeniem, kasuje dane kanału).
+- „Mój kanał” → sekcja „Twój styl”: opis stylu z ChannelAnalyst w edytowalnych polach, przycisk ponownej analizy.
 
 ### Nowości
 - Lista z filtrami (okres: 24 h/7 dni/30 dni, tag, źródło, minimalna istotność).
