@@ -71,6 +71,26 @@ Zasada: każdy etap kończy się działającą, używalną aplikacją, którą u
 - [x] arXiv (cs.GR, cs.CV) i wydania z GitHuba (ComfyUI, Krita) jako kandydaci źródeł
 - [ ] Google Trends — pominięte (brak stabilnego dostępu bez klucza); analiza komentarzy — do następnego etapu
 
+### Etap 5 — Tytuły, miniatury i montaż (w toku, 2026-12-13)
+Zakres ustalony z użytkownikiem 2026-12-13.
+- [x] Tytuły: wzorce tytułów najlepszych filmów z niszy (bez LLM: długość, liczby, pytania, nawiasy, separator,
+      wielkie litery, „jak…”) + 8 propozycji od AI dla scenariusza, każda z opisem wzorca (`agents/titles.py`,
+      ekran „Tytuł i miniatura” w edytorze)
+- [x] Miniatury: AI proponuje 3 projekty (napis, wyróżnione słowo, układ, kolory, opis obrazu); render 1920×1080
+      (PNG/JPG) na zdjęciu twórcy, kadrze z nagrania, obrazie z generatora albo gradiencie; poprawki napisu,
+      układu i kolorów renderują się od razu, bez AI (`agents/thumbnails.py`, `services/thumbs.py`)
+- [x] Opcjonalny lokalny generator obrazów (SDXL / SDXL-Turbo; dodatek pobierany na żądanie, osobny proces)
+      — kod i interfejs gotowe; **pełna instalacja (~10 GB) nie była jeszcze testowana na tej maszynie**
+- [x] Styl montażu z filmów kanału: cięcia na minutę, średnie ujęcie, tempo początku, pauzy, udział mowy
+      (`agents/editing_style.py`, `services/media_analysis.py`, „Mój kanał” → Styl montażu)
+- [x] Wstępny montaż surowego nagrania: cisza dłuższa niż typowa pauza twórcy wycinana, powtórzone ujęcia
+      usuwane (z rozpoznawaniem mowy), znaczniki z nagłówków i „[EKRAN]” scenariusza, sugestie zmiany kadru
+      wg tempa kanału; plik XML (FCP7) do importu w Premiere i lista ujęć (`agents/rough_cut.py`, ekran „Montaż”)
+- [x] Panel UXP w Premiere Pro (`app/premiere_panel`, pobierany z programu jako .ccx): lista montaży, import
+      osi czasu jednym kliknięciem, lista ujęć i scenariusz — **niesprawdzony jeszcze w Premiere**
+- [x] Aktualizacje programu: sprawdzanie najnowszego wydania na GitHubie (na kliknięcie), pobranie instalatora
+      z postępem i uruchomienie go (`services/app_update.py`, Ustawienia → Aplikacja)
+
 ## Dziennik decyzji
 
 | Data | Decyzja | Powód |
@@ -121,6 +141,14 @@ Zasada: każdy etap kończy się działającą, używalną aplikacją, którą u
 | 2026-12-13 | Katalog nisz to jedna lista kandydatów oceniana embeddingami — strony z innych nisz same spadają na koniec | Nie trzeba wybierać niszy ręcznie; dodanie strony to jeden wpis |
 | 2026-12-13 | Feed arXiv może być pusty (weekendy) — oznaczony `may_be_empty` i akceptowany przy weryfikacji | Inaczej odkrywanie w weekend odrzucałoby arXiv |
 | 2026-12-13 | Język interfejsu w `localStorage`, zmiana przeładowuje okno; daty i liczby wg języka | `t()` nie jest reaktywne; przeładowanie jest najprostsze i niezawodne |
+| 2026-12-13 | Generator obrazów jako osobny dodatek (własny Python + PyTorch + diffusers w `<dane>/runtime/imagegen`, pobierany na żądanie), uruchamiany jako osobny proces po zwolnieniu modeli Ollamy | Ollama nie generuje obrazów na Windows (funkcja tylko eksperymentalnie na macOS, usunięta w 0.32.6); PyTorch to ~3 GB — nie może obciążać instalatora; osobny proces zwalnia VRAM po zakończeniu |
+| 2026-12-13 | Miniatury zawsze działają bez generatora: obraz to zdjęcie twórcy, kadr z nagrania albo gradient; AI układa napis i kompozycję | Generator jest opcjonalny i ciężki; ścieżka CPU-only musi istnieć |
+| 2026-12-13 | Montaż przez plik XML (format Final Cut Pro 7, importowany przez Premiere) + panel UXP, który z niego korzysta | XML działa w każdej wersji Premiere i bez wtyczki; panel to wygoda, nie wymóg |
+| 2026-12-13 | Styl montażu liczony bez LLM z obrazu 240p i osobnego dźwięku (YouTube podaje je osobno; łączenie wymagałoby ffmpeg), pliki kasowane od razu; wynik w `channel_profile.editing_style` (migracja 0006) | Szybkie (~2 s na film), bez dodatkowych narzędzi; osobna kolumna, bo analiza stylu pisania nadpisuje `style_guide` |
+| 2026-12-13 | Cięcia wykrywane różnicą kolorów pomniejszonych klatek (64×36) z progiem względnym; mowa z poziomu dźwięku (próg między szumem a głośnością mowy) | Skala szarości gubiła cięcia między ujęciami o podobnej jasności; próg względny ignoruje ruch w kadrze |
+| 2026-12-13 | Wstępny montaż zawsze działa bez rozpoznawania mowy (tylko cisza, znaczniki ≈ wg położenia w tekście); z rozpoznawaniem — powtórki (fraza powtórzona albo te same dwa słowa po krótkiej przerwie; zostaje ostatnie podejście) i dokładne znaczniki przez dopasowanie słów do scenariusza | Ścieżka CPU-only bez dodatkowych modeli; rozpoznawanie mowy to już istniejący, opcjonalny dodatek |
+| 2026-12-13 | Najdłuższa pozostawiona pauza = 75. percentyl pauz w filmach twórcy (0,25–0,9 s) | Montaż ma brzmieć jak dotychczasowe filmy kanału, a nie jak „szarpany” jump cut |
+| 2026-12-13 | Aktualizacje programu tylko na kliknięcie, z publicznej listy wydań GitHuba; instalator tylko z hostów GitHuba, o nazwie `YTCreator-<wersja>-setup.exe` i zgodnym rozmiarze | Prywatność (brak automatycznych połączeń) i ochrona przed podmienionym plikiem |
 | 2026-12-13 | Pakowanie: PyInstaller w trybie folderu (nie jednego pliku) + Inno Setup instalujący per użytkownik (bez uprawnień administratora); yt-dlp dołączony jako pliki źródłowe | Szybszy start niż onefile; aktualizacja yt-dlp musi móc podmienić moduł; dane użytkownika poza folderem programu |
 
 ## Odpowiedzi użytkownika (2026-12-13)

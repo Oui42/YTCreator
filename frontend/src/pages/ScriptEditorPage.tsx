@@ -3,7 +3,7 @@ import { EditorView } from "@codemirror/view";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import CodeMirror, { type ReactCodeMirrorRef, type ViewUpdate } from "@uiw/react-codemirror";
 import clsx from "clsx";
-import { ArrowLeft, Copy, History, MonitorPlay, RefreshCw, Save, Sparkles, Wand2 } from "lucide-react";
+import { ArrowLeft, Copy, History, ImageIcon, MonitorPlay, Scissors, RefreshCw, Save, Sparkles, Wand2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import { Link, useParams } from "react-router";
@@ -267,6 +267,14 @@ export default function ScriptEditorPage() {
             <Copy className="h-4 w-4" aria-hidden />
             {t("editor.copy")}
           </button>
+          <Link to={`/montaz?scenariusz=${script.id}`} className="btn-secondary">
+            <Scissors className="h-4 w-4" aria-hidden />
+            {t("editor.roughCut")}
+          </Link>
+          <Link to={`/scenariusze/${script.id}/miniatury`} className="btn-secondary">
+            <ImageIcon className="h-4 w-4" aria-hidden />
+            {t("editor.titleThumb")}
+          </Link>
           <button type="button" className="btn-secondary" disabled={generating || !text.trim()} onClick={() => setPrompter(true)}>
             <MonitorPlay className="h-4 w-4" aria-hidden />
             {t("prompter.open")}

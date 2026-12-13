@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8" />
+  <style>
+    body { font-family: sans-serif; font-size: 12px; color: #ddd; background: transparent; margin: 0; padding: 8px; }
+    h2 { font-size: 13px; margin: 12px 0 6px; }
+    .muted { color: #999; }
+    .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .cut { border: 1px solid #444; border-radius: 4px; padding: 6px; margin-bottom: 6px; cursor: pointer; }
+    .cut.active { border-color: #8b7cf6; }
+    .cut b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    table { width: 100%; border-collapse: collapse; }
+    td { padding: 3px 4px; border-top: 1px solid #3a3a3a; vertical-align: top; }
+    td.t { width: 48px; color: #aaa; white-space: nowrap; }
+    pre { white-space: pre-wrap; font-family: inherit; line-height: 1.45; margin: 0; }
+    #status.err { color: #f6a; }
+  </style>
+</head>
+<body>
+  <div class="row">
+    <sp-button id="refresh" size="s" variant="secondary">Odśwież</sp-button>
+    <span id="status" class="muted">Łączę z YTCreator…</span>
+  </div>
+  <h2>Wstępne montaże</h2>
+  <div id="cuts" class="muted">—</div>
+  <div id="detail" style="display:none">
+    <div class="row" style="margin:6px 0">
+      <sp-button id="import" size="s" variant="cta">Importuj do projektu</sp-button>
+      <span id="importMsg" class="muted"></span>
+    </div>
+    <sp-tabs id="tabs" selected="shots" size="s">
+      <sp-tab label="Lista ujęć" value="shots"></sp-tab>
+      <sp-tab label="Scenariusz" value="script"></sp-tab>
+    </sp-tabs>
+    <div id="shots"></div>
+    <div id="script" style="display:none"><pre id="scriptText"></pre></div>
+  </div>
+  <script src="index.js"></script>
+</body>
+</html>

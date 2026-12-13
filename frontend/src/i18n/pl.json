@@ -12,7 +12,8 @@
     "trends": "Trendy",
     "channel": "Mój kanał",
     "settings": "Ustawienia",
-    "mainMenu": "Główne menu"
+    "mainMenu": "Główne menu",
+    "cut": "Montaż"
   },
   "theme": {
     "label": "Motyw",
@@ -219,7 +220,16 @@
         "wy": "Na „Wy”",
         "bezosobowo": "Bezosobowo"
       },
-      "phrasesHelp": "Scenariusz użyje ich z umiarem, tam gdzie pasują."
+      "phrasesHelp": "Scenariusz użyje ich z umiarem, tam gdzie pasują.",
+      "editingTitle": "Styl montażu",
+      "editingHelp": "Program pobiera kilka Twoich ostatnich filmów w niskiej jakości, mierzy tempo cięć i pauz, a potem je usuwa. Wynik ustawia wstępny montaż.",
+      "editingAnalyze": "Przeanalizuj montaż",
+      "editingShot": "Średnie ujęcie",
+      "editingCuts": "Cięć na minutę",
+      "editingPause": "Typowa pauza",
+      "editingSpeech": "Udział mowy",
+      "editingFrom": "Na podstawie:",
+      "editingEmpty": "Jeszcze nie przeanalizowano montażu Twoich filmów."
     }
   },
   "settings": {
@@ -397,6 +407,37 @@
     "language": {
       "title": "Język interfejsu",
       "help": "Zmiana języka odświeża okno. Scenariusze i pomysły AI pisze w języku kanału, niezależnie od tego ustawienia; część komunikatów z analizy pozostaje po polsku."
+    },
+    "imagegen": {
+      "title": "Generator obrazów (tła miniatur)",
+      "help": "Opcjonalny dodatek, który rysuje obrazy w tle miniatur na Twoim komputerze. Jest duży, więc pobierasz go tylko, jeśli chcesz. Działa najlepiej na karcie graficznej NVIDIA; na czas rysowania program zwalnia modele AI z karty.",
+      "unsupported": "Dodatek działa na razie tylko w systemie Windows.",
+      "cpu": "Nie wykryto karty NVIDIA — rysowanie na procesorze będzie bardzo wolne (kilka minut na obraz).",
+      "model": "Model obrazów",
+      "ready": "Gotowy do pracy",
+      "install": "Pobierz i zainstaluj (ok. {gb} GB)",
+      "use": "Używaj tego modelu",
+      "license": "Licencja modelu: {license}",
+      "remove": "Usuń dodatek z dysku",
+      "removeConfirm": "Usunąć generator i pobrane modele? Zwolni to kilka GB; miniatury zostaną.",
+      "removeYes": "Tak, usuń",
+      "privacy": "Pobierane z oficjalnych źródeł: python.org, PyTorch i Hugging Face. Twoje teksty i obrazy nie wychodzą z komputera."
+    },
+    "appUpdate": {
+      "title": "Aktualizacje programu",
+      "current": "Masz wersję {v}.",
+      "newer": "Dostępna jest nowa wersja {v}.",
+      "upToDate": "To najnowsza wersja.",
+      "checked": "Sprawdzono {when}.",
+      "check": "Sprawdź aktualizacje",
+      "download": "Pobierz nową wersję ({mb} MB)",
+      "install": "Zainstaluj i uruchom ponownie",
+      "installNote": "Program zamknie się, a instalator podmieni pliki. Twoje dane, kanały i scenariusze zostają.",
+      "notes": "Co nowego",
+      "page": "Strona wydania",
+      "sourceNote": "Uruchamiasz program z kodu źródłowego — zaktualizuj go przez git (git pull) i scripts\\install.ps1.",
+      "noAsset": "To wydanie nie ma jeszcze instalatora.",
+      "privacy": "Sprawdzanie łączy się tylko z GitHubem (publiczna lista wydań) i tylko po kliknięciu."
     }
   },
   "jobs": {
@@ -463,7 +504,9 @@
     "compareHelp": "Na czerwono tekst z wersji #{n}, którego już nie ma; na zielono to, co jest teraz (+{added} / −{removed} słów).",
     "exportDocx": "Dokument Word (.docx)",
     "exportPdf": "PDF (.pdf)",
-    "exportMd": "Markdown (.md)"
+    "exportMd": "Markdown (.md)",
+    "titleThumb": "Tytuł i miniatura",
+    "roughCut": "Wstępny montaż"
   },
   "materials": {
     "newsEmpty": "Brak nowości. Uruchom analizę na Pulpicie, a pojawią się tu streszczenia artykułów z Twojej niszy.",
@@ -619,5 +662,107 @@
     "yesterday": "wczoraj",
     "daysAgo": "{n} dni temu",
     "weeksAgo": "{n} tyg. temu"
+  },
+  "titles": {
+    "title": "Tytuły",
+    "help": "AI proponuje tytuły na podstawie scenariusza i tego, jakie tytuły mają najlepsze filmy z Twojej niszy. Wybierz i popraw po swojemu.",
+    "suggest": "Zaproponuj tytuły",
+    "again": "Nowe propozycje",
+    "chars": "{n} znaków",
+    "copy": "Kopiuj",
+    "use": "Użyj jako tytuł",
+    "patterns": "Co działa w tytułach w Twojej niszy",
+    "fewVideos": "Za mało zagranicznych filmów z Twojej tematyki ({n}), żeby pokazać wzorce. Zrób kilka analiz i wróć tu.",
+    "patternsHelp": "Porównanie {top} najlepszych filmów (najbardziej ponad średnią swojego kanału) z wszystkimi {all}. Typowy tytuł najlepszych: ok. {chars} znaków, {words} słów.",
+    "share": "najlepsze {top}% · wszystkie {all}%",
+    "topTitles": "Tytuły najlepszych filmów"
+  },
+  "thumbs": {
+    "backToScript": "Wróć do scenariusza",
+    "title": "Miniatury",
+    "help": "AI projektuje 3 miniatury: napis, układ i kolory. Każdą możesz poprawić i pobrać w rozdzielczości 1920×1080.",
+    "background": "Co ma być w tle?",
+    "bg": {
+      "gradient": "Kolorowe tło",
+      "photo": "Moje zdjęcie",
+      "frame": "Kadr z nagrania",
+      "generated": "Obraz od AI"
+    },
+    "generatorMissing": "Obraz od AI wymaga generatora obrazów — dodatku do pobrania w ustawieniach.",
+    "generatorLink": "Generator obrazów: Ustawienia → AI i sprzęt",
+    "choosePhoto": "Wybierz zdjęcie",
+    "changePhoto": "Zmień zdjęcie",
+    "photoHelp": "Najlepiej zdjęcie z wyraźną twarzą albo przedmiotem po jednej stronie — napis trafi na drugą.",
+    "chooseVideo": "Wybierz nagranie",
+    "videoPath": "Ścieżka do pliku nagrania, np. C:\\Filmy\\nagranie.mp4",
+    "second": "Sekunda",
+    "auto": "auto",
+    "showFrame": "Pokaż kadr",
+    "frameAt": "Kadr z {s} s",
+    "frameHelp": "Bez podanej sekundy program wybiera najostrzejszy kadr.",
+    "forTitle": "Miniatura do tytułu",
+    "design": "Zaprojektuj 3 miniatury",
+    "needPhoto": "Najpierw wybierz zdjęcie.",
+    "needVideo": "Najpierw wybierz nagranie.",
+    "batch": "Propozycje {n}",
+    "photoHint": "Pasujące zdjęcie",
+    "edit": "Popraw",
+    "delete": "Usuń",
+    "sizeNote": "Pobierasz w {w}×{h} px. JPG jest mniejszy (YouTube przyjmuje do 2 MB).",
+    "headline": "Napis",
+    "accent": "Wyróżnione słowo",
+    "subline": "Dopisek",
+    "layout": "Układ",
+    "badge": "Plakietka",
+    "palette": "Kolory",
+    "uppercase": "Wielkie litery",
+    "apply": "Zastosuj",
+    "downloadError": "Nie udało się pobrać miniatury"
+  },
+  "cut": {
+    "title": "Wstępny montaż",
+    "description": "Wybierz surowe nagranie — program wytnie ciszę i powtórzone ujęcia, a z tego, co jest w scenariuszu, ustawi znaczniki. Wynik otwierasz w Premiere Pro.",
+    "new": "Nowy montaż",
+    "choose": "Wybierz nagranie",
+    "path": "Plik nagrania",
+    "pathPlaceholder": "Ścieżka do nagrania, np. D:\\Nagrania\\film.mp4",
+    "script": "Scenariusz (opcjonalnie)",
+    "noScript": "Bez scenariusza",
+    "scriptHelp": "Nagłówki i wskazówki „[EKRAN]” trafią na oś czasu jako znaczniki.",
+    "maxPause": "Najdłuższa pozostawiona pauza: {s} s",
+    "pauseFromStyle": "Ustawione według stylu Twoich filmów (Mój kanał → Styl montażu).",
+    "pauseDefault": "Wartość domyślna — przeanalizuj styl montażu na ekranie „Mój kanał”, a program dobierze ją do Twoich filmów.",
+    "useAsr": "Rozpoznawaj mowę (dokładniejsze znaczniki, wykrywanie powtórek; wolniejsze)",
+    "asrMissing": "Rozpoznawanie mowy jest wyłączone — bez niego program wycina tylko ciszę, a znaczniki ustawia w przybliżeniu.",
+    "asrLink": "Włącz w ustawieniach",
+    "retakes": "Usuwaj powtórzone ujęcia (zostaje ostatnie podejście)",
+    "start": "Zrób wstępny montaż",
+    "downloadXml": "Pobierz dla Premiere (XML)",
+    "downloadShots": "Lista ujęć",
+    "delete": "Usuń",
+    "failed": "Montaż się nie udał.",
+    "cancelled": "Montaż anulowano.",
+    "statSource": "Nagranie",
+    "statTimeline": "Po montażu",
+    "statRemoved": "Wycięto",
+    "statRetakes": "Powtórki",
+    "noAsrNote": "Bez rozpoznawania mowy: wycięta tylko cisza, znaczniki ze scenariusza ustawione w przybliżeniu (≈).",
+    "shots": "Lista ujęć i znaczników ({n})",
+    "kind": {
+      "section": "Sekcja",
+      "screen": "Ekran",
+      "pace": "Tempo"
+    },
+    "helpTitle": "Jak otworzyć montaż w Premiere Pro",
+    "help1": "Pobierz plik XML i zapisz go w dowolnym miejscu.",
+    "help2": "W Premiere Pro wybierz Plik → Importuj i wskaż ten plik — pojawi się sekwencja z pociętym nagraniem i znacznikami.",
+    "help3": "Nagranie musi zostać w tym samym miejscu na dysku — Premiere bierze je stamtąd, nic nie jest kopiowane.",
+    "panelNote": "Możesz też dodać do Premiere panel YTCreator — pokaże Twoje montaże i scenariusz, a montaż zaimportuje jednym kliknięciem.",
+    "downloadError": "Nie udało się pobrać pliku",
+    "panelTitle": "Panel YTCreator w Premiere Pro",
+    "panel1": "Pobierz plik panelu (.ccx) i kliknij go dwukrotnie — Creative Cloud zainstaluje go po potwierdzeniu.",
+    "panel2": "Jeśli Creative Cloud odmówi (panel nie jest z Adobe Exchange), użyj darmowego UXP Developer Tool: Add Plugin → wskaż manifest.json z rozpakowanego pliku → Load.",
+    "panel3": "W Premiere Pro otwórz Okno → Rozszerzenia (UXP) → YTCreator. Program YTCreator musi być uruchomiony.",
+    "panelDownload": "Pobierz panel (.ccx)"
   }
 }

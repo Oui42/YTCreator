@@ -11,6 +11,8 @@ import TrendsPage from "./pages/TrendsPage";
 import WizardPage from "./pages/WizardPage";
 
 const ScriptEditorPage = lazy(() => import("./pages/ScriptEditorPage"));
+const TitleThumbPage = lazy(() => import("./pages/TitleThumbPage"));
+const RoughCutPage = lazy(() => import("./pages/RoughCutPage"));
 
 export default function App() {
   return (
@@ -24,6 +26,22 @@ export default function App() {
           element={
             <Suspense fallback={null}>
               <ScriptEditorPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="scenariusze/:id/miniatury"
+          element={
+            <Suspense fallback={null}>
+              <TitleThumbPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="montaz"
+          element={
+            <Suspense fallback={null}>
+              <RoughCutPage />
             </Suspense>
           }
         />

@@ -219,6 +219,65 @@ async def update_ytdlp() -> Job:
     return jobs.submit("ytdlp", "Aktualizacja narzędzia YouTube", fn)
 
 
+@router.get("/app-update")
+def app_update_status() -> dict[str, Any]:
+    from app.services import app_update
+
+    return app_update.status()
+
+
+@router.post("/app-update/check")
+async def app_update_check() -> dict[str, Any]:
+    import asyncio
+
+    from app.services import app_update
+
+    return await asyncio.to_thread(app_update.check)
+
+
+@router.post("/app-update/download")
+async def app_update_download() -> Job:
+    import asyncio
+
+    from app.services import app_update
+
+    if jobs.active("appupdate"):
+        raise HTTPException(status_code=409, detail="Pobieranie już trwa.")
+    if not app_update.status()["newer"]:
+        raise HTTPException(status_code=409, detail="Masz najnowszą wersję.")
+
+    async def fn(ctx: JobContext) -> dict[str, Any]:
+        done = {"frac": 0.0}
+        task = asyncio.ensure_future(asyncio.to_thread(app_update.download, lambda f: done.update(frac=f)))
+        while not task.done():
+            await asyncio.sleep(0.5)
+            ctx.progress(done["frac"], f"Pobieram nową wersję… {round(done['frac'] * 100)}%")
+        path = await task
+        return {"path": str(path)}
+
+    return jobs.submit("appupdate", "Pobieranie nowej wersji programu", fn)
+
+
+@router.post("/app-update/install")
+async def app_update_install() -> dict[str, bool]:
+    import asyncio
+
+    from app.services import app_update
+
+    if not app_update.status()["can_install"]:
+        raise HTTPException(
+            status_code=409, detail="Aktualizacja instalatorem działa tylko w zainstalowanym programie."
+        )
+    try:
+        await asyncio.to_thread(app_update.start_installer)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    shell = state.shell
+    if shell is not None:  # let the response reach the page, then close so the installer can replace files
+        asyncio.get_running_loop().call_later(1.5, shell.quit)
+    return {"ok": True}
+
+
 @router.post("/desktop/show")
 def show_window() -> dict[str, bool]:
     """Used by a second launch of the app to bring the running window to front."""

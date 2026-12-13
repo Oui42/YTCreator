@@ -8,6 +8,8 @@ from typing import Protocol
 class DesktopShell(Protocol):
     def show_window(self) -> None: ...
 
+    def quit(self) -> None: ...
+
 
 shell: DesktopShell | None = None
 

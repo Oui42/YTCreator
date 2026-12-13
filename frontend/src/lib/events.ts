@@ -12,6 +12,11 @@ export const contentKeys = {
   scripts: ["scripts"] as const,
   trends: ["trends"] as const,
   script: (id: number) => ["scripts", id] as const,
+  thumbnails: (scriptId: number) => ["thumbnails", scriptId] as const,
+  thumbnailOptions: ["thumbnail-options"] as const,
+  imagegen: ["imagegen"] as const,
+  titlePatterns: ["title-patterns"] as const,
+  roughCuts: ["roughcuts"] as const,
 };
 
 export interface ScriptEvent {
@@ -45,6 +50,11 @@ function invalidateFor(qc: QueryClient, job: Job): void {
     run: [contentKeys.sources, contentKeys.materials, contentKeys.ideas, contentKeys.profile, contentKeys.trends],
     trends: [contentKeys.trends],
     script: [contentKeys.scripts, contentKeys.ideas, contentKeys.profile],
+    titles: [contentKeys.script(job.ref_id ?? 0)],
+    editing: [contentKeys.profile],
+    roughcut: [contentKeys.roughCuts],
+    thumbnails: [contentKeys.thumbnails(job.ref_id ?? 0)],
+    imagegen: [contentKeys.imagegen, contentKeys.thumbnailOptions],
   }[job.type] ?? [contentKeys.profile];
   for (const key of keys) void qc.invalidateQueries({ queryKey: key });
 }

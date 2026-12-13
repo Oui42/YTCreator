@@ -12,6 +12,7 @@ import os
 import shutil
 import tempfile
 import threading
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -132,6 +133,25 @@ def transcribe_file(path: Path, name: str, language: str | None, max_minutes: in
         if seg.end > max_minutes * 60:
             break
     return " ".join(p for p in parts if p)
+
+
+def transcribe_words(
+    path: Path, name: str, language: str | None, keep_going: Callable[[float], bool]
+) -> list[tuple[str, float, float]]:
+    """Every word with its start/end (s). `keep_going(seconds_done)` returns False to stop early."""
+    model = _load(name)
+    segments, _info = model.transcribe(
+        str(path), language=language, vad_filter=True, beam_size=1, word_timestamps=True
+    )
+    words: list[tuple[str, float, float]] = []
+    for seg in segments:
+        for w in seg.words or []:
+            text = w.word.strip()
+            if text:
+                words.append((text, float(w.start), float(w.end)))
+        if not keep_going(float(seg.end)):
+            break
+    return words
 
 
 def transcribe_video(video_id: str, language: str | None) -> str | None:

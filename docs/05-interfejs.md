@@ -96,6 +96,22 @@ potem materiały źródłowe. Status sprzętu/modelu w rogu (zielony/żółty/cz
   linia czytania na 1/3 wysokości, czas upłynięty/całkowity; bez sekcji Źródła i Do weryfikacji. Ustawienia
   zapamiętywane.
 
+- **Tytuł i miniatura (etap 5):** przycisk w edytorze → ekran `/scenariusze/:id/miniatury`.
+  - Tytuły: „Zaproponuj tytuły” (8 propozycji z liczbą znaków, wzorcem i uzasadnieniem; Kopiuj, Użyj jako tytuł),
+    rozwijane „Co działa w tytułach w Twojej niszy” (udziały wzorców w najlepszych vs wszystkich filmach).
+  - Miniatury: wybór tła (Kolorowe tło / Moje zdjęcie / Kadr z nagrania / Obraz od AI — ostatnie wyłączone bez
+    generatora, z odnośnikiem do ustawień), tytuł, „Zaprojektuj 3 miniatury”; karty z podglądem, pobieraniem
+    JPG/PNG 1920×1080 i edycją (napis, wyróżnione słowo, dopisek, układ, plakietka, kolory, wielkie litery).
+
+### Montaż (etap 5)
+- Formularz: nagranie (okno wyboru pliku w programie, w przeglądarce pole ze ścieżką), scenariusz (opcjonalny),
+  suwak najdłuższej pauzy (domyślnie ze stylu montażu), rozpoznawanie mowy i usuwanie powtórek (wyłączone, gdy
+  rozpoznawanie mowy nie jest włączone — z odnośnikiem do ustawień).
+- Karty montaży: postęp, statystyki (nagranie / po montażu / wycięto / powtórki), lista ujęć i znaczników
+  (≈ = przybliżone), „Pobierz dla Premiere (XML)”, „Lista ujęć” (.md), usuwanie.
+- Instrukcja importu w Premiere i pobranie panelu YTCreator (.ccx) z instrukcją instalacji.
+- Edytor scenariusza ma przycisk „Wstępny montaż” (otwiera ekran z wybranym scenariuszem).
+
 ### Wiele kanałów (etap 2)
 - Przełącznik kanału na górze menu (avatar + nazwa); lista kanałów, „Dodaj kanał”, „Zarządzaj kanałami”.
 - Przełączenie przeładowuje wszystkie dane i wraca na Pulpit. Ustawienia → Kanał: lista, przełącz, usuń
@@ -122,6 +138,8 @@ potem materiały źródłowe. Status sprzętu/modelu w rogu (zielony/żółty/cz
 ### Mój kanał
 - Podsumowanie: liczba filmów, najlepsze formaty, mapa poruszonych tematów (chmura/lista), opis stylu.
 - Lista filmów z wynikami względem średniej kanału. Przycisk „Synchronizuj kanał”.
+- **Styl montażu (etap 5):** „Przeanalizuj montaż” → opis tempa i 4 liczby (średnie ujęcie, cięcia na minutę,
+  typowa pauza, udział mowy) z listą filmów, z których policzono.
 
 ### Ustawienia (zakładki)
 - **Kanał:** link, tematyka, podtematy, słowa kluczowe, ulubione formaty (z wagami), języki wyszukiwania,
@@ -136,6 +154,10 @@ potem materiały źródłowe. Status sprzętu/modelu w rogu (zielony/żółty/cz
 - **YouTube API:** klucz (opcjonalny, pole hasła, „Sprawdź i zapisz”, „Usuń klucz”), pasek zużycia limitu dziś,
   własny dzienny limit programu.
 - **Dane:** lokalizacja, eksport/backup, czyszczenie cache.
+- **AI i sprzęt → Generator obrazów (etap 5):** wybór modelu z licencją, „Pobierz i zainstaluj (ok. X GB)” z
+  postępem, „Usuń dodatek z dysku” z potwierdzeniem.
+- **Aplikacja → Aktualizacje programu (etap 5):** wersja, „Sprawdź aktualizacje”, „Pobierz nową wersję”,
+  „Zainstaluj i uruchom ponownie”, co nowego; w wersji uruchamianej z kodu — wskazówka „git pull”.
 
 ## Kreator pierwszego uruchomienia (4 kroki) — ten sam przy „+ Dodaj kanał”
 

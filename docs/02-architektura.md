@@ -99,7 +99,9 @@ Dane użytkownika: `%LOCALAPPDATA%\YTCreator\` → `ytcreator.db`, `cache/` (tra
 channel_profile   id, name, youtube_channel_id, channel_url, language, niche, subtopics[json],
                   keywords[json], search_languages[json], formats[json: {name, weight}],
                   typical_length_min, audience, style_notes, style_guide[json: tone, address, opening,
-                  closing, phrases, pacing, explaining, avoid], style_analyzed_at, profile_origin(auto|manual),
+                  closing, phrases, pacing, explaining, avoid], style_analyzed_at, editing_style[json: avg_shot_s,
+                  cuts_per_min, hook_cuts_per_min, pause_median_s, pause_p75_s, speech_share, rough_cut{...},
+                  videos[...]], profile_origin(auto|manual),
                   status(draft|active), last_discovery_at, last_run_at, created_at
 source            id, profile_id, type(rss|reddit|hn|yt_search|yt_channel|trends), name, config[json],
                   language, enabled, origin(discovered|catalog|user), status(active|proposed|blocked|stale),
@@ -123,7 +125,12 @@ idea              id, profile_id, run_id, title, angle, audience, format, effort
                   similar_own[json], status(new|saved|rejected|scripted), reject_reason(done|off|boring|hard|tekst),
                   origin(ai|user), created_at
 idea_source       idea_id, item_id      # pomysły z trendu = pomysły, których źródła należą do trendu
-script            id, idea_id?, title, current_version_id, options[json], created_at, updated_at
+script            id, idea_id?, title, current_version_id, options[json], extras[json: titles, titles_at],
+                  created_at, updated_at
+thumbnail         id, profile_id, script_id, batch, n, concept[json], background[json: kind, path, time_s],
+                  image_path, created_at          # PNG 1920×1080 w <dane>/thumbnails
+rough_cut         id, profile_id, script_id?, source_path, status(processing|done|failed), settings[json],
+                  media[json], result[json: clips, retakes, shots, stats], xml_path, created_at
 script_version    id, script_id, number, content_md, author(ai|user), model, note, created_at
 run               id, profile_id, started_at, finished_at, status, stats[json], hardware_profile
 job               id, profile_id?, type, ref_id?(np. script_id), title, status(queued|running|done|failed|cancelled), progress(0-1),
@@ -196,6 +203,19 @@ Harmonogram (`core/scheduler.py`): pętla asyncio uruchamiana w `lifespan`, co 3
 `schedule`; o ustalonej godzinie lokalnej (albo później tego samego dnia, jeśli program był wyłączony) kolejkuje
 analizę wszystkich kanałów z profilem `active` i uruchamia je po jednym. Włączenie harmonogramu po dzisiejszej
 godzinie nie uruchamia analizy od razu (pierwsza jutro).
+
+## Etap 5 — media i Premiere
+
+- Analiza nagrań (`services/media_analysis.py`) używa PyAV dostarczanego z programem — bez ffmpeg w systemie.
+- Oś czasu dla Premiere to XML w formacie Final Cut Pro 7 (`services/xmeml.py`): jeden plik źródłowy pocięty na
+  klipy V1 + A1/A2 (połączone linkami), znaczniki sekwencji; ścieżka do pliku jako `file://localhost/…`
+  (zakodowane spacje i polskie znaki). Nagranie nie jest kopiowane ani zmieniane.
+- Panel UXP (`backend/app/premiere_panel/`, manifest v5, host `premierepro` ≥ 25.6) łączy się tylko z
+  `http://127.0.0.1:8765`; import przez `Project.importFiles([xml])`.
+- Generator obrazów to osobny Python (embeddable 3.12) z PyTorch/diffusers w `<dane>/runtime/imagegen`;
+  program uruchamia `imagegen_worker.py` jako proces potomny i rozmawia z nim liniami JSON (postęp/wynik/błąd).
+- Pliki etapu 5 w katalogu danych: `thumbnails/`, `roughcuts/`, `updates/`, `runtime/imagegen/`. Usunięcie
+  kanału kasuje jego miniatury i pliki XML.
 
 ## Bezpieczeństwo i prywatność
 

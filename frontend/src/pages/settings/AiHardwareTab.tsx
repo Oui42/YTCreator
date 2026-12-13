@@ -25,6 +25,7 @@ import {
 } from "../../lib/api";
 import { queryKeys, useAiStatus, useHardware } from "../../lib/queries";
 import AsrSection from "./AsrSection";
+import ImagegenSection from "./ImagegenSection";
 
 function Section({ title, help, children, aside }: { title: string; help?: string; children: ReactNode; aside?: ReactNode }) {
   return (
@@ -78,6 +79,7 @@ export default function AiHardwareTab() {
       <ProfileSection status={data} />
       <ModelsSection status={data} />
       <AsrSection />
+      <ImagegenSection />
     </div>
   );
 }

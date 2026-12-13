@@ -13,6 +13,8 @@ datas = [
     (str(APP / "db" / "migrations"), "app/db/migrations"),  # alembic reads migration files from disk
     (str(BACKEND / "alembic.ini"), "."),
     (str(APP / "desktop" / "assets"), "app/desktop/assets"),
+    (str(APP / "services" / "imagegen_worker.py"), "app/services"),  # run by the add-on's own Python
+    (str(APP / "premiere_panel"), "app/premiere_panel"),  # served as a .ccx for Premiere Pro
     (str(ROOT / "frontend" / "dist"), "frontend_dist"),
 ]
 binaries = []

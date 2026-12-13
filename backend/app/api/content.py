@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func
 from sqlmodel import Session, col, delete, select
 
-from app.agents import assist, discovery, run, scripts, trends
+from app.agents import assist, discovery, editing_style, run, scripts, titles, trends
 from app.agents import channel as channel_agent
 from app.agents import style as style_agent
 from app.collectors import web, youtube
@@ -189,6 +189,20 @@ async def analyze_channel(body: AnalyzeChannelIn) -> Job:
         return await channel_agent.analyze_channel(ctx, url)
 
     return jobs.submit("channel", "Analiza kanału", fn, priority=PRIORITY_INTERACTIVE)
+
+
+@router.post("/profile/editing")
+async def analyze_editing(session: SessionDep) -> Job:
+    """Pace of the creator's own videos (downloads a few at low quality, analyses locally, deletes them)."""
+    p = require_profile(session)
+    _busy("editing", p.id)
+    pid = p.id
+    assert pid is not None
+
+    async def fn(ctx: Any) -> dict[str, Any]:
+        return await editing_style.analyze_editing_style(ctx, pid)
+
+    return jobs.submit("editing", "Analiza stylu montażu", fn, profile_id=pid, priority=PRIORITY_INTERACTIVE)
 
 
 @router.post("/profile/style")
@@ -692,7 +706,7 @@ def _own_script(session: Session, script_id: int) -> Script:
 
 
 class DraftIn(BaseModel):
-    draft_md: str = Field(max_length=500_000)
+    draft_md: str | None = Field(default=None, max_length=500_000)  # None: change only title/status
     title: str | None = Field(default=None, max_length=200)
     status: Literal["draft", "ready", "recorded"] | None = None
 
@@ -702,7 +716,8 @@ def save_draft(script_id: int, body: DraftIn, session: SessionDep) -> Script:
     script = _own_script(session, script_id)
     if script.status == "generating":
         raise HTTPException(status_code=409, detail="Poczekaj, aż AI skończy pisać.")
-    script.draft_md = body.draft_md
+    if body.draft_md is not None:
+        script.draft_md = body.draft_md
     if body.title:
         script.title = body.title
     if body.status:
@@ -847,3 +862,29 @@ def delete_script(script_id: int, session: SessionDep) -> dict[str, bool]:
     session.delete(script)
     session.commit()
     return {"ok": True}
+
+
+# ---------------- titles ----------------
+
+
+@router.get("/titles/patterns")
+def get_title_patterns(session: SessionDep) -> titles.TitlePatterns:
+    p = require_profile(session)
+    assert p.id is not None
+    return titles.title_patterns(p.id)
+
+
+@router.post("/scripts/{script_id}/titles")
+async def suggest_titles(script_id: int, session: SessionDep) -> Job:
+    script = _own_script(session, script_id)
+    if not script.draft_md.strip():
+        raise HTTPException(status_code=409, detail="Scenariusz jest jeszcze pusty.")
+    running = jobs.active("titles", script.profile_id)
+    if running and running.ref_id == script_id:
+        raise HTTPException(status_code=409, detail="AI już wymyśla tytuły.")
+
+    async def fn(ctx: Any) -> dict[str, Any]:
+        return await titles.suggest_titles(ctx, script_id)
+
+    label = f"Tytuły: {script.title[:50]}"
+    return jobs.submit("titles", label, fn, script.profile_id, PRIORITY_INTERACTIVE, ref_id=script_id)

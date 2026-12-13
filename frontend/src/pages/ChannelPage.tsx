@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { CheckCircle2, RefreshCw, Sparkles, Tv, Wand2 } from "lucide-react";
+import { CheckCircle2, Film, RefreshCw, Sparkles, Tv, Wand2 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import PageHeader from "../components/PageHeader";
@@ -314,6 +314,7 @@ function ProfileView({ data, profile }: { data: ProfileResponse; profile: Channe
       <ProfileEditor data={data} profile={profile} />
 
       <StyleSection profile={profile} />
+      <EditingSection profile={profile} />
 
       <section className="card mt-6">
         <h2 className="text-lg font-semibold">{t("pages.channel.videos", { count: data.videos.length })}</h2>
@@ -430,5 +431,69 @@ function StyleSection({ profile }: { profile: ChannelProfile }) {
         </>
       )}
     </section>
+  );
+}
+
+function EditingSection({ profile }: { profile: ChannelProfile }) {
+  const job = useActiveJob("editing");
+  const last = useLastJob("editing");
+  const analyze = useMutation({ mutationFn: content.analyzeEditing });
+  const style = profile.editing_style;
+  const has = !!style?.avg_shot_s;
+  return (
+    <section className="card mt-6 space-y-4">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h2 className="text-lg font-semibold">{t("pages.channel.editingTitle")}</h2>
+          <p className="text-sm muted">
+            {t("pages.channel.editingHelp")}
+            {style?.analyzed_at && ` ${t("pages.channel.styleAnalyzed", { when: timeAgo(style.analyzed_at) })}`}
+          </p>
+        </div>
+        <button type="button" className="btn-secondary shrink-0" disabled={!!job || analyze.isPending} onClick={() => analyze.mutate()}>
+          {job ? <Spinner /> : <Film className="h-4 w-4" aria-hidden />}
+          {t(has ? "pages.channel.styleReanalyze" : "pages.channel.editingAnalyze")}
+        </button>
+      </div>
+      {job && (
+        <div className="max-w-lg">
+          <ProgressBar value={job.progress} />
+          <p className="mt-1 text-sm muted">{job.message}</p>
+        </div>
+      )}
+      <ErrorNote error={analyze.error} />
+      {!job && last?.status === "failed" && <ErrorNote error={last.error} />}
+      {has && style ? (
+        <>
+          <p>{style.description}</p>
+          <dl className="grid grid-cols-2 gap-3 text-sm md:grid-cols-4">
+            <Stat label={t("pages.channel.editingShot")} value={`${fmt(style.avg_shot_s)} s`} />
+            <Stat label={t("pages.channel.editingCuts")} value={fmt(style.cuts_per_min)} />
+            <Stat label={t("pages.channel.editingPause")} value={style.pause_median_s == null ? "—" : `${fmt(style.pause_median_s, 2)} s`} />
+            <Stat label={t("pages.channel.editingSpeech")} value={style.speech_share == null ? "—" : `${Math.round(style.speech_share * 100)}%`} />
+          </dl>
+          {style.videos && style.videos.length > 0 && (
+            <p className="text-xs muted">
+              {t("pages.channel.editingFrom")} {style.videos.map((v) => v.title).join(" · ")}
+            </p>
+          )}
+        </>
+      ) : (
+        !job && <p className="muted">{t("pages.channel.editingEmpty")}</p>
+      )}
+    </section>
+  );
+}
+
+function fmt(n: number | null | undefined, digits = 1): string {
+  return n == null ? "—" : n.toLocaleString(undefined, { maximumFractionDigits: digits, minimumFractionDigits: digits });
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-lg bg-zinc-100 px-3 py-2 dark:bg-zinc-800/60">
+      <dt className="text-xs muted">{label}</dt>
+      <dd className="text-lg font-semibold tabular-nums">{value}</dd>
+    </div>
   );
 }

@@ -189,6 +189,30 @@ prościej / bardziej w moim stylu / przepisz sekcję / własne polecenie; kontek
 Odpowiedź strumieniowana NDJSON przez bramkę LLM z priorytetem interaktywnym. Edytor pokazuje zmiany słowo
 po słowie; „Zastąp” to zwykła zmiana w edytorze (autozapis, Ctrl+Z). Porównanie wersji: diff linii z obecnym tekstem.
 
+### 8. TitleCrafter (`writer`) — tytuły na żądanie (etap 5)
+- Bez LLM: `title_patterns` porównuje tytuły najlepszych zagranicznych filmów z niszy (górne 30% wg wybicia,
+  ostatnie 120 dni, trafność ≥ 55) ze wszystkimi — cechy: liczba, pytanie, nawias, separator, WIELKIE litery,
+  wykrzyknik, emoji, „vs”, „jak…”; wynik: udział i „lift”, typowa długość.
+- LLM (`title_crafter.md`): skrót scenariusza (nagłówki i pierwsze zdania, bez sekcji planistycznych) + wzorce +
+  najlepsze tytuły twórcy → 8 tytułów (≤ 70 znaków) z opisem wzorca. Zapis w `script.extras.titles`.
+
+### 9. ThumbnailDesigner (`main`) — miniatury na żądanie (etap 5)
+- LLM (`thumbnail_designer.md`, temperatura 0,8) projektuje 3 koncepcje: napis (≤ 7 słów), wyróżnione słowo,
+  dopisek, układ (5), paleta (6), plakietka (tylko przy prawdziwej nowości), opis zdjęcia, prompt obrazu po
+  angielsku (bez tekstu). `clean_concept` poprawia nieznane układy/palety.
+- Render bez LLM (Pillow): 1920×1080, dopasowanie wielkości napisu do realnych obrysów liter, cień, kontur,
+  przyciemnienie pod napisem. Poprawki twórcy renderują się od razu, bez AI.
+- Tło „Obraz od AI”: generator obrazów (dodatek, SDXL) w osobnym procesie, po zwolnieniu modeli Ollamy
+  (`keep_alive: 0`), w tym samym slocie LLM — zasada „jeden model w VRAM”.
+
+### 10. EditingStyle i RoughCut (bez LLM, etap 5)
+- EditingStyle: 4 ostatnie filmy twórcy (90 s – 25 min), pierwsze 12 min; cięcia z różnicy klatek, pauzy z
+  poziomu dźwięku → średnie ujęcie, cięcia/min, tempo pierwszych 30 s, mediana i 75. percentyl pauz, udział mowy.
+- RoughCut: mowa z poziomu dźwięku → (opcjonalnie) słowa z faster-whisper (`word_timestamps`) → usunięcie
+  powtórek → łączenie mowy przez pauzy ≤ progu, margines 0,1 s → znaczniki ze scenariusza (dopasowanie
+  `SequenceMatcher` słów scenariusza do rozpoznanych) → sugestie „Zmiana kadru” gdy długo nic się nie dzieje
+  (≥ 2,5× średniego ujęcia kanału) → XML FCP7 + lista ujęć.
+
 ## Szablon scenariusza (wyjście ScriptWriter)
 
 ```markdown

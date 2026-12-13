@@ -69,6 +69,16 @@ class OllamaClient:
             models: list[dict[str, Any]] = r.json().get("models", [])
             return models
 
+    async def unload_all(self) -> list[str]:
+        """Free the GPU: ask Ollama to unload every loaded model now (keep_alive 0)."""
+        names = [m.get("name") or m.get("model") for m in await self.running_models()]
+        async with self._client(timeout=60.0) as c:
+            for name in filter(None, names):
+                r = await c.post("/api/generate", json={"model": name, "keep_alive": 0})
+                if r.status_code >= 400:  # embedding-only models do not support generate
+                    await c.post("/api/embed", json={"model": name, "input": [], "keep_alive": 0})
+        return [n for n in names if n]
+
     async def pull(self, model: str) -> AsyncIterator[dict[str, Any]]:
         """Stream pull progress events: {status, completed?, total?} or {error}."""
         async with (

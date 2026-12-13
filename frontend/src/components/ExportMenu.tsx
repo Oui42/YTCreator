@@ -2,28 +2,11 @@ import { ChevronDown, Download, FileText, FileType2, FileCode2 } from "lucide-re
 import { useEffect, useRef, useState } from "react";
 import { t } from "../i18n";
 import { exportScript } from "../lib/api";
+import { saveBlob, saveText } from "../lib/files";
 import { slugify } from "../lib/format";
 import { Spinner } from "./ui";
 
 type Format = "md" | "docx" | "pdf";
-
-function toBase64(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result).split(",", 2)[1] ?? "");
-    reader.onerror = () => reject(reader.error ?? new Error("read"));
-    reader.readAsDataURL(blob);
-  });
-}
-
-function download(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
-}
 
 /** "Eksportuj ▾": Markdown, Word or PDF — a native save dialog in the desktop program, a download in the browser. */
 export default function ExportMenu({
@@ -58,22 +41,10 @@ export default function ExportMenu({
     setOpen(false);
     setBusy(format);
     const filename = `${slugify(title) || "scenariusz"}.${format}`;
-    const api = window.pywebview?.api;
     try {
-      if (format === "md") {
-        if (api?.save_text_file) {
-          if (await api.save_text_file(filename, text)) onDone();
-        } else {
-          download(new Blob([text], { type: "text/markdown;charset=utf-8" }), filename);
-        }
-        return;
-      }
-      const blob = await exportScript(scriptId, format, text);
-      if (api?.save_binary_file) {
-        if (await api.save_binary_file(filename, await toBase64(blob))) onDone();
-      } else {
-        download(blob, filename);
-      }
+      const saved =
+        format === "md" ? await saveText(text, filename) : await saveBlob(await exportScript(scriptId, format, text), filename);
+      if (saved && window.pywebview) onDone();
     } catch (e) {
       onError(e instanceof Error ? e.message : String(e));
     } finally {

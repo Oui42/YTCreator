@@ -50,6 +50,7 @@ class ChannelProfile(SQLModel, table=True):
     style_notes: str = TextCol()
     style_guide: dict[str, Any] = JsonCol(dict)  # ChannelAnalyst result, editable by the creator
     style_analyzed_at: datetime | None = None
+    editing_style: dict[str, Any] = JsonCol(dict)  # EditingStyle: pace of the creator's own videos
     status: str = "draft"  # draft | active
     profile_origin: str = "manual"  # auto | manual
     last_discovery_at: datetime | None = None
@@ -205,8 +206,42 @@ class Script(SQLModel, table=True):
     draft_md: str = TextCol(nullable=False)
     current_version: int = 0
     status: str = "draft"  # generating | draft | ready | recorded
+    extras: dict[str, Any] = JsonCol(
+        dict
+    )  # {"titles": [...], "titles_at": iso} — suggestions, not the script
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
+
+
+class Thumbnail(SQLModel, table=True):
+    """One rendered thumbnail proposal (1920x1080) for a script; a batch has up to 3."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    profile_id: int = Field(foreign_key="channel_profile.id", index=True)
+    script_id: int = Field(foreign_key="script.id", index=True)
+    batch: int = 1
+    n: int = 1
+    concept: dict[str, Any] = JsonCol(dict)  # headline, subline, layout, palette, image_prompt, …
+    background: dict[str, Any] = JsonCol(dict)  # {kind: gradient|photo|frame|generated, path?, time_s?}
+    image_path: str = ""
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class RoughCut(SQLModel, table=True):
+    """Automatic first edit of a raw recording, exported as a Premiere-compatible XML timeline."""
+
+    __tablename__ = "rough_cut"
+
+    id: int | None = Field(default=None, primary_key=True)
+    profile_id: int = Field(foreign_key="channel_profile.id", index=True)
+    script_id: int | None = Field(default=None, foreign_key="script.id", index=True)
+    source_path: str
+    status: str = "processing"  # processing | done | failed
+    settings: dict[str, Any] = JsonCol(dict)  # max_pause, padding, remove_retakes
+    media: dict[str, Any] = JsonCol(dict)  # fps, width, height, duration, sample_rate
+    result: dict[str, Any] = JsonCol(dict)  # keep segments, removed, markers, shots, stats
+    xml_path: str = ""
+    created_at: datetime = Field(default_factory=utcnow)
 
 
 class ScriptVersion(SQLModel, table=True):

@@ -41,6 +41,10 @@ klucza program wraca do ścieżki bez klucza.
   kasowany od razu. Domyślnie wyłączony; model (75–1500 MB) pobierany z Hugging Face na żądanie.
 - yt-dlp aktualizuje się często (YouTube zmienia stronę) — program raz dziennie sprawdza PyPI i pobiera nowszą
   wersję (sprawdzenie SHA-256), która działa po ponownym uruchomieniu; można to wyłączyć w Ustawienia → Aplikacja.
+- Styl montażu (etap 5, na kliknięcie): z kilku **własnych** filmów twórcy pobierany jest mały strumień obrazu
+  (240p, bez dźwięku) i osobno dźwięku; YouTube podaje je osobno i bywa, że odmawia jednego formatu (HTTP 403),
+  więc program próbuje kolejnych (najpierw HLS). Pliki są w katalogu tymczasowym i kasowane po analizie.
+- GitHub (etap 5): publiczna lista wydań `Oui42/YTCreator` — tylko po kliknięciu „Sprawdź aktualizacje”.
 - Szanować ToS: tylko dane publiczne, umiarkowane tempo, bez pobierania wideo (audio wyłącznie do lokalnej
   transkrypcji, opcjonalnie, z wyłącznikiem). Transkrypcje służą do analizy, scenariusze nie mogą kopiować
   cudzych tekstów — prompt pisarza wymaga własnych sformułowań.

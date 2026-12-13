@@ -141,6 +141,10 @@ export interface YtdlpStatus {
 
 export const api = {
   ytdlp: () => request<YtdlpStatus>("/api/ytdlp"),
+  appUpdate: () => request<AppUpdateStatus>("/api/app-update"),
+  checkAppUpdate: () => request<AppUpdateStatus>("/api/app-update/check", { method: "POST" }),
+  downloadAppUpdate: () => request<Job>("/api/app-update/download", { method: "POST" }),
+  installAppUpdate: () => request<{ ok: boolean }>("/api/app-update/install", { method: "POST" }),
   saveYtdlp: (auto: boolean) => request<YtdlpStatus>("/api/ytdlp", { method: "PUT", body: JSON.stringify({ auto }) }),
   updateYtdlp: () => request<Job>("/api/ytdlp/update", { method: "POST" }),
   asr: () => request<AsrInfo>("/api/asr"),
@@ -214,6 +218,21 @@ export async function pullModel(
 
 // ---------------- Stage 1: content ----------------
 
+export interface AppUpdateStatus {
+  current: string;
+  latest: string | null;
+  newer: boolean;
+  notes: string;
+  published_at: string | null;
+  page_url: string | null;
+  asset_name: string | null;
+  asset_size: number | null;
+  checked_at: string | null;
+  error: string | null;
+  downloaded: boolean;
+  can_install: boolean;
+}
+
 export interface Job {
   id: number;
   profile_id: number | null;
@@ -252,6 +271,7 @@ export interface ChannelProfile {
   style_notes: string | null;
   style_guide: StyleGuide;
   style_analyzed_at: string | null;
+  editing_style?: EditingStyle | null;
   status: "draft" | "active";
   last_discovery_at: string | null;
   last_run_at: string | null;
@@ -398,8 +418,133 @@ export interface ScriptSummary {
   updated_at: string;
 }
 
+export interface EditingStyle {
+  avg_shot_s?: number;
+  cuts_per_min?: number | null;
+  hook_cuts_per_min?: number | null;
+  pause_median_s?: number | null;
+  speech_share?: number | null;
+  description?: string;
+  analyzed_at?: string;
+  rough_cut?: { max_pause_s: number; padding_s: number; broll_every_s: number };
+  videos?: { youtube_id: string; title: string; avg_shot_s: number; cuts_per_min: number }[];
+}
+
+export interface RoughCutShot {
+  t: number;
+  kind: "section" | "screen" | "pace";
+  text: string;
+  approx: boolean;
+}
+
+export interface RoughCut {
+  id: number;
+  script_id: number | null;
+  script_title: string | null;
+  source_path: string;
+  source_name: string;
+  status: "processing" | "done" | "failed";
+  settings: Record<string, unknown>;
+  media: { duration?: number; width?: number; height?: number; fps?: number };
+  result: {
+    error?: string;
+    shots?: RoughCutShot[];
+    retakes?: { start: number; end: number; text: string }[];
+    stats?: {
+      source_s: number;
+      timeline_s: number;
+      removed_s: number;
+      clips: number;
+      retakes: number;
+      words: number;
+      asr: boolean;
+    };
+  };
+  xml_path: string;
+  created_at: string;
+}
+
+export interface RoughCutDefaults {
+  max_pause_s: number;
+  padding_s: number;
+  broll_every_s: number;
+  from_style: boolean;
+  asr: boolean;
+}
+
+export interface TitleSuggestion {
+  title: string;
+  pattern: string;
+  why: string;
+  length: number;
+}
+
 export interface Script extends ScriptSummary {
   draft_md: string;
+  extras?: { titles?: TitleSuggestion[]; titles_at?: string } | null;
+}
+
+export interface TitlePattern {
+  key: string;
+  label: string;
+  share_top: number;
+  share_all: number;
+  lift: number;
+  examples: string[];
+}
+
+export interface TitlePatterns {
+  videos: number;
+  top_videos: number;
+  median_length: number;
+  median_words: number;
+  patterns: TitlePattern[];
+  top_titles: { title: string; url: string; views: number; outlier: number | null; channel: string | null }[];
+  own_top: { title: string; views: number }[];
+}
+
+export interface ThumbnailConcept {
+  headline: string;
+  subline?: string;
+  accent_word?: string;
+  layout: string;
+  palette: string;
+  badge?: string;
+  image_prompt?: string;
+  photo_hint?: string;
+  why?: string;
+  uppercase?: boolean;
+}
+
+export interface Thumbnail {
+  id: number;
+  batch: number;
+  n: number;
+  concept: ThumbnailConcept;
+  background: { kind: BackgroundKind; time_s?: number };
+  created_at: string;
+  version: string;
+}
+
+export type BackgroundKind = "gradient" | "photo" | "frame" | "generated";
+
+export interface ThumbnailOptions {
+  layouts: Record<string, string>;
+  palettes: Record<string, { label: string; bg: [string, string]; text: string; accent: string }>;
+  generator: boolean;
+  size: [number, number];
+}
+
+export interface ImagegenStatus {
+  supported: boolean;
+  installed: boolean;
+  cuda: boolean | null;
+  model: string;
+  model_downloaded: boolean;
+  ready: boolean;
+  installing: boolean;
+  runtime_gb: number;
+  models: Record<string, { label: string; download_gb: number; license: string; downloaded: boolean }>;
 }
 
 export interface ScriptVersionInfo {
@@ -551,6 +696,42 @@ export async function exportScript(id: number, format: "docx" | "pdf", markdown:
 }
 
 export const content = {
+  roughCuts: () => request<RoughCut[]>("/api/roughcuts"),
+  roughCutDefaults: () => request<RoughCutDefaults>("/api/roughcuts/defaults"),
+  createRoughCut: (body: {
+    source_path: string;
+    script_id?: number | null;
+    max_pause_s?: number;
+    padding_s?: number;
+    remove_retakes: boolean;
+    use_asr: boolean;
+  }) => request<Job>("/api/roughcuts", { method: "POST", ...json(body) }),
+  deleteRoughCut: (id: number) => request<{ ok: boolean }>(`/api/roughcuts/${id}`, { method: "DELETE" }),
+  analyzeEditing: () => request<Job>("/api/profile/editing", { method: "POST" }),
+  titlePatterns: () => request<TitlePatterns>("/api/titles/patterns"),
+  suggestTitles: (scriptId: number) => request<Job>(`/api/scripts/${scriptId}/titles`, { method: "POST" }),
+  thumbnailOptions: () => request<ThumbnailOptions>("/api/thumbnails/options"),
+  thumbnails: (scriptId: number) => request<Thumbnail[]>(`/api/scripts/${scriptId}/thumbnails`),
+  designThumbnails: (
+    scriptId: number,
+    body: { background: { kind: BackgroundKind; path?: string; time_s?: number }; title?: string },
+  ) => request<Job>(`/api/scripts/${scriptId}/thumbnails`, { method: "POST", ...json(body) }),
+  editThumbnail: (id: number, body: Partial<ThumbnailConcept>) =>
+    request<Thumbnail>(`/api/thumbnails/${id}`, { method: "PUT", ...json(body) }),
+  deleteThumbnail: (id: number) => request<{ ok: boolean }>(`/api/thumbnails/${id}`, { method: "DELETE" }),
+  uploadPhoto: (filename: string, contentBase64: string) =>
+    request<{ path: string }>("/api/thumbnails/upload", {
+      method: "POST",
+      ...json({ filename, content_b64: contentBase64 }),
+    }),
+  framePreview: (path: string, timeS?: number) =>
+    request<{ time_s: number; image: string }>("/api/thumbnails/frame", {
+      method: "POST",
+      ...json({ path, time_s: timeS }),
+    }),
+  imagegen: () => request<ImagegenStatus>("/api/imagegen"),
+  installImagegen: (model: string) => request<Job>("/api/imagegen/install", { method: "POST", ...json({ model }) }),
+  removeImagegen: () => request<{ ok: boolean }>("/api/imagegen", { method: "DELETE" }),
   trends: () => request<TrendWithExamples[]>("/api/trends"),
   trend: (id: number) => request<TrendDetail>(`/api/trends/${id}`),
   refreshTrends: () => request<Job>("/api/trends/refresh", { method: "POST" }),
@@ -586,7 +767,7 @@ export const content = {
   createScript: (body: { idea_id?: number; title?: string; options: ScriptOptions }) =>
     request<{ script: Script; job: Job }>("/api/scripts", { method: "POST", ...json(body) }),
   script: (id: number) => request<ScriptDetail>(`/api/scripts/${id}`),
-  saveDraft: (id: number, body: { draft_md: string; title?: string; status?: Script["status"] }) =>
+  saveDraft: (id: number, body: { draft_md?: string; title?: string; status?: Script["status"] }) =>
     request<Script>(`/api/scripts/${id}`, { method: "PUT", ...json(body) }),
   saveVersion: (id: number, note?: string) =>
     request<ScriptVersionInfo>(`/api/scripts/${id}/versions`, { method: "POST", ...json({ note }) }),
@@ -596,3 +777,23 @@ export const content = {
     request<Job>(`/api/scripts/${id}/regenerate`, { method: "POST", ...json(options) }),
   deleteScript: (id: number) => request<{ ok: boolean }>(`/api/scripts/${id}`, { method: "DELETE" }),
 };
+
+export function thumbnailUrl(
+  thumb: Thumbnail,
+  size: "preview" | "full" = "preview",
+  format: "png" | "jpg" = "png",
+): string {
+  return `/api/thumbnails/${thumb.id}/image?size=${size}&format=${format}&v=${thumb.version}`;
+}
+
+export async function thumbnailBlob(thumb: Thumbnail, format: "png" | "jpg"): Promise<Blob> {
+  const res = await fetch(thumbnailUrl(thumb, "full", format));
+  if (!res.ok) throw new ApiError(t("thumbs.downloadError"), res.status);
+  return res.blob();
+}
+
+export async function roughCutFile(id: number, kind: "xml" | "shotlist"): Promise<Blob> {
+  const res = await fetch(`/api/roughcuts/${id}/${kind}`);
+  if (!res.ok) throw new ApiError(t("cut.downloadError"), res.status);
+  return res.blob();
+}

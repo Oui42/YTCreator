@@ -12,7 +12,8 @@
     "trends": "Trends",
     "channel": "My channel",
     "settings": "Settings",
-    "mainMenu": "Main menu"
+    "mainMenu": "Main menu",
+    "cut": "Editing"
   },
   "theme": {
     "label": "Theme",
@@ -219,7 +220,16 @@
         "wy": "Informal \"you\" (plural)",
         "bezosobowo": "Impersonal"
       },
-      "phrasesHelp": "The script will use them sparingly, where they fit."
+      "phrasesHelp": "The script will use them sparingly, where they fit.",
+      "editingTitle": "Editing style",
+      "editingHelp": "The program downloads a few of your latest videos in low quality, measures the pace of cuts and pauses, then deletes them. The result sets up the rough cut.",
+      "editingAnalyze": "Analyse editing",
+      "editingShot": "Average shot",
+      "editingCuts": "Cuts per minute",
+      "editingPause": "Typical pause",
+      "editingSpeech": "Speech share",
+      "editingFrom": "Based on:",
+      "editingEmpty": "Your videos' editing has not been analysed yet."
     }
   },
   "settings": {
@@ -397,6 +407,37 @@
     "language": {
       "title": "Interface language",
       "help": "Changing the language refreshes the window. The AI writes scripts and ideas in your channel's language, regardless of this setting; some analysis messages remain in Polish."
+    },
+    "imagegen": {
+      "title": "Image generator (thumbnail backgrounds)",
+      "help": "An optional add-on that draws thumbnail background images on your computer. It is large, so you download it only if you want it. Works best on an NVIDIA graphics card; while drawing, the program frees the AI models from the card.",
+      "unsupported": "The add-on currently works on Windows only.",
+      "cpu": "No NVIDIA card found — drawing on the processor will be very slow (several minutes per image).",
+      "model": "Image model",
+      "ready": "Ready",
+      "install": "Download and install (about {gb} GB)",
+      "use": "Use this model",
+      "license": "Model licence: {license}",
+      "remove": "Remove the add-on from disk",
+      "removeConfirm": "Remove the generator and downloaded models? This frees several GB; thumbnails stay.",
+      "removeYes": "Yes, remove",
+      "privacy": "Downloaded from official sources: python.org, PyTorch and Hugging Face. Your texts and images never leave your computer."
+    },
+    "appUpdate": {
+      "title": "Program updates",
+      "current": "You have version {v}.",
+      "newer": "A new version {v} is available.",
+      "upToDate": "This is the newest version.",
+      "checked": "Checked {when}.",
+      "check": "Check for updates",
+      "download": "Download the new version ({mb} MB)",
+      "install": "Install and restart",
+      "installNote": "The program closes and the installer replaces its files. Your data, channels and scripts stay.",
+      "notes": "What's new",
+      "page": "Release page",
+      "sourceNote": "You run the program from source code — update it with git (git pull) and scripts\\install.ps1.",
+      "noAsset": "This release has no installer yet.",
+      "privacy": "Checking connects only to GitHub (the public release list) and only when you click."
     }
   },
   "jobs": {
@@ -463,7 +504,9 @@
     "compareHelp": "Red is text from version #{n} that's no longer there; green is what's there now (+{added} / −{removed} words).",
     "exportDocx": "Word document (.docx)",
     "exportPdf": "PDF (.pdf)",
-    "exportMd": "Markdown (.md)"
+    "exportMd": "Markdown (.md)",
+    "titleThumb": "Title & thumbnail",
+    "roughCut": "Rough cut"
   },
   "materials": {
     "newsEmpty": "No news. Run an analysis on the Dashboard and summaries of articles from your niche will appear here.",
@@ -619,5 +662,107 @@
     "yesterday": "yesterday",
     "daysAgo": "{n} days ago",
     "weeksAgo": "{n} wk ago"
+  },
+  "titles": {
+    "title": "Titles",
+    "help": "AI suggests titles based on your script and on what the best videos in your niche use. Pick one and adjust it.",
+    "suggest": "Suggest titles",
+    "again": "New suggestions",
+    "chars": "{n} characters",
+    "copy": "Copy",
+    "use": "Use as title",
+    "patterns": "What works in titles in your niche",
+    "fewVideos": "Not enough foreign videos on your topics ({n}) to show patterns. Run a few analyses and come back.",
+    "patternsHelp": "Comparing the {top} best videos (furthest above their channel's average) with all {all}. A typical top title: about {chars} characters, {words} words.",
+    "share": "best {top}% · all {all}%",
+    "topTitles": "Titles of the best videos"
+  },
+  "thumbs": {
+    "backToScript": "Back to script",
+    "title": "Thumbnails",
+    "help": "AI designs 3 thumbnails: text, layout and colours. You can adjust each one and download it at 1920×1080.",
+    "background": "What goes in the background?",
+    "bg": {
+      "gradient": "Colour background",
+      "photo": "My photo",
+      "frame": "Frame from a recording",
+      "generated": "AI image"
+    },
+    "generatorMissing": "An AI image needs the image generator — an add-on you can download in Settings.",
+    "generatorLink": "Image generator: Settings → AI and hardware",
+    "choosePhoto": "Choose a photo",
+    "changePhoto": "Change photo",
+    "photoHelp": "Best: a photo with a clear face or object on one side — the text goes on the other.",
+    "chooseVideo": "Choose a recording",
+    "videoPath": "Path to the recording, e.g. C:\\Videos\\recording.mp4",
+    "second": "Second",
+    "auto": "auto",
+    "showFrame": "Show frame",
+    "frameAt": "Frame at {s} s",
+    "frameHelp": "Without a second, the program picks the sharpest frame.",
+    "forTitle": "Thumbnail for title",
+    "design": "Design 3 thumbnails",
+    "needPhoto": "Choose a photo first.",
+    "needVideo": "Choose a recording first.",
+    "batch": "Suggestions {n}",
+    "photoHint": "Matching photo",
+    "edit": "Edit",
+    "delete": "Delete",
+    "sizeNote": "Downloads at {w}×{h} px. JPG is smaller (YouTube accepts up to 2 MB).",
+    "headline": "Text",
+    "accent": "Highlighted word",
+    "subline": "Extra line",
+    "layout": "Layout",
+    "badge": "Badge",
+    "palette": "Colours",
+    "uppercase": "Capital letters",
+    "apply": "Apply",
+    "downloadError": "Could not download the thumbnail"
+  },
+  "cut": {
+    "title": "Rough cut",
+    "description": "Choose a raw recording — the program cuts out silences and repeated takes, and places markers from your script. You open the result in Premiere Pro.",
+    "new": "New rough cut",
+    "choose": "Choose a recording",
+    "path": "Recording file",
+    "pathPlaceholder": "Path to the recording, e.g. D:\\Recordings\\video.mp4",
+    "script": "Script (optional)",
+    "noScript": "No script",
+    "scriptHelp": "Headings and “[EKRAN]” cues become markers on the timeline.",
+    "maxPause": "Longest pause kept: {s} s",
+    "pauseFromStyle": "Set from the style of your videos (My channel → Editing style).",
+    "pauseDefault": "Default value — analyse your editing style on the “My channel” screen and the program will match it to your videos.",
+    "useAsr": "Recognise speech (more accurate markers, finds repeated takes; slower)",
+    "asrMissing": "Speech recognition is off — without it the program only cuts silences and places markers approximately.",
+    "asrLink": "Turn it on in settings",
+    "retakes": "Remove repeated takes (the last attempt stays)",
+    "start": "Make a rough cut",
+    "downloadXml": "Download for Premiere (XML)",
+    "downloadShots": "Shot list",
+    "delete": "Delete",
+    "failed": "The rough cut failed.",
+    "cancelled": "The rough cut was cancelled.",
+    "statSource": "Recording",
+    "statTimeline": "After editing",
+    "statRemoved": "Cut out",
+    "statRetakes": "Retakes",
+    "noAsrNote": "Without speech recognition: only silences cut, script markers placed approximately (≈).",
+    "shots": "Shots and markers ({n})",
+    "kind": {
+      "section": "Section",
+      "screen": "Screen",
+      "pace": "Pace"
+    },
+    "helpTitle": "How to open the rough cut in Premiere Pro",
+    "help1": "Download the XML file and save it anywhere.",
+    "help2": "In Premiere Pro choose File → Import and pick that file — a sequence with the cut recording and markers appears.",
+    "help3": "Keep the recording where it is on disk — Premiere reads it from there, nothing is copied.",
+    "panelNote": "You can also add the YTCreator panel to Premiere — it shows your rough cuts and script and imports a cut with one click.",
+    "downloadError": "Could not download the file",
+    "panelTitle": "YTCreator panel in Premiere Pro",
+    "panel1": "Download the panel file (.ccx) and double-click it — Creative Cloud installs it after you confirm.",
+    "panel2": "If Creative Cloud refuses (the panel is not from Adobe Exchange), use the free UXP Developer Tool: Add Plugin → pick manifest.json from the unzipped file → Load.",
+    "panel3": "In Premiere Pro open Window → Extensions (UXP) → YTCreator. The YTCreator program must be running.",
+    "panelDownload": "Download panel (.ccx)"
   }
 }

@@ -314,7 +314,13 @@ class JsApi:
         import webview
 
         ext = Path(filename).suffix.lower()
-        kinds = {".docx": "Dokument Word (*.docx)", ".pdf": "Dokument PDF (*.pdf)"}
+        kinds = {
+            ".docx": "Dokument Word (*.docx)",
+            ".pdf": "Dokument PDF (*.pdf)",
+            ".png": "Obraz PNG (*.png)",
+            ".jpg": "Obraz JPG (*.jpg)",
+            ".xml": "Oś czasu Premiere (*.xml)",
+        }
         result = self._app.window.create_file_dialog(
             webview.FileDialog.SAVE,
             save_filename=filename,
@@ -325,6 +331,21 @@ class JsApi:
         path = result if isinstance(result, str) else result[0]
         Path(path).write_bytes(base64.b64decode(content_b64))
         return True
+
+    def open_file(self, kind: str = "image") -> str | None:
+        """Native "Open" dialog; returns the chosen path (the local server reads the file itself)."""
+        import webview
+
+        types = {
+            "image": ("Obrazy (*.png;*.jpg;*.jpeg;*.webp;*.bmp)", "Wszystkie pliki (*.*)"),
+            "video": ("Nagrania (*.mp4;*.mov;*.mkv;*.avi;*.webm;*.m4v;*.mts;*.mxf)", "Wszystkie pliki (*.*)"),
+        }
+        result = self._app.window.create_file_dialog(
+            webview.FileDialog.OPEN, allow_multiple=False, file_types=types.get(kind, types["image"])
+        )
+        if not result:
+            return None
+        return str(result if isinstance(result, str) else result[0])
 
 
 def main() -> None:

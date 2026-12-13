@@ -11,6 +11,7 @@ import {
   Sun,
   TrendingUp,
   Tv,
+  Scissors,
   type LucideIcon,
 } from "lucide-react";
 import { NavLink, Outlet } from "react-router";
@@ -33,6 +34,7 @@ const groups: NavItem[][] = [
     { to: "/", label: t("nav.dashboard"), icon: LayoutDashboard },
     { to: "/pomysly", label: t("nav.ideas"), icon: Lightbulb },
     { to: "/scenariusze", label: t("nav.scripts"), icon: FileText },
+    { to: "/montaz", label: t("nav.cut"), icon: Scissors },
   ],
   [
     { to: "/nowosci", label: t("nav.news"), icon: Newspaper },

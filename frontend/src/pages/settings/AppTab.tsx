@@ -4,6 +4,7 @@ import { Info, Languages, Loader2 } from "lucide-react";
 import { changeLanguage, language, LANGUAGES, t, type Language } from "../../i18n";
 import { api, type CloseAction } from "../../lib/api";
 import { queryKeys, useAppSettings, useIsDesktop } from "../../lib/queries";
+import AppUpdateSection from "./AppUpdateSection";
 import YtdlpSection from "./YtdlpSection";
 
 const options: { value: CloseAction; label: string; hint: string }[] = [
@@ -65,6 +66,7 @@ export default function AppTab() {
         </div>
       </section>
       <LanguageSection />
+      <AppUpdateSection />
       <YtdlpSection />
     </div>
   );

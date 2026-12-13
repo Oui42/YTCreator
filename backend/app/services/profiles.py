@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from fastapi import HTTPException
 from sqlmodel import Session, col, delete, select
 
@@ -14,10 +16,12 @@ from app.db.models import (
     ItemAnalysis,
     Job,
     OwnVideo,
+    RoughCut,
     Run,
     Script,
     ScriptVersion,
     Source,
+    Thumbnail,
     Trend,
     TrendItem,
     VideoMeta,
@@ -65,7 +69,15 @@ def delete_profile(session: Session, profile_id: int) -> None:
     own_ids = list(session.exec(select(OwnVideo.id).where(OwnVideo.profile_id == profile_id)))
     script_ids = list(session.exec(select(Script.id).where(Script.profile_id == profile_id)))
     trend_ids = list(session.exec(select(Trend.id).where(Trend.profile_id == profile_id)))
+    files = [
+        Path(p) for p in session.exec(select(Thumbnail.image_path).where(Thumbnail.profile_id == profile_id))
+    ]
+    files += [
+        Path(p) for p in session.exec(select(RoughCut.xml_path).where(RoughCut.profile_id == profile_id)) if p
+    ]
     stmts = [
+        delete(Thumbnail).where(col(Thumbnail.profile_id) == profile_id),
+        delete(RoughCut).where(col(RoughCut.profile_id) == profile_id),
         delete(TrendItem).where(col(TrendItem.trend_id).in_(trend_ids)),
         delete(Trend).where(col(Trend.profile_id) == profile_id),
         delete(ScriptVersion).where(col(ScriptVersion.script_id).in_(script_ids)),
@@ -87,6 +99,8 @@ def delete_profile(session: Session, profile_id: int) -> None:
     for stmt in stmts:
         session.exec(stmt)
     session.commit()
+    for f in files:
+        f.unlink(missing_ok=True)
     if get_value(session, KEY_ACTIVE) == profile_id:
         nxt = session.exec(select(ChannelProfile.id).order_by(col(ChannelProfile.id))).first()
         set_value(session, KEY_ACTIVE, nxt)

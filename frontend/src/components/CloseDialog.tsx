@@ -7,6 +7,7 @@ interface PywebviewApi {
   quit_app: (remember: boolean) => Promise<void>;
   save_text_file: (filename: string, content: string) => Promise<boolean>;
   save_binary_file?: (filename: string, contentBase64: string) => Promise<boolean>;
+  open_file?: (kind: "image" | "video") => Promise<string | null>;
 }
 
 declare global {

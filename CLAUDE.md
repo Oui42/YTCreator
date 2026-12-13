@@ -123,5 +123,14 @@ katalog wielu nisz + arXiv/GitHub, interfejs po angielsku (`i18n/en.json` — ka
 słowników, pilnuje tego `i18n.test.ts`). Spakowany program: `.\scripts\build.ps1` → `dist\YTCreator\YTCreator.exe`
 i instalator `dist\YTCreator-<wersja>-setup.exe` (Inno Setup jest w `%LOCALAPPDATA%\Programs\Inno Setup 6`).
 
+Etap 5 (w toku, 2026-12-13): tytuły (`agents/titles.py`) i miniatury (`agents/thumbnails.py`, render
+`services/thumbs.py`, ekran `/scenariusze/:id/miniatury`), opcjonalny generator obrazów (`services/imagegen.py`
++ samodzielny `imagegen_worker.py` uruchamiany Pythonem dodatku z `<data>/runtime/imagegen`), styl montażu
+(`agents/editing_style.py`, `services/media_analysis.py` — PyAV, bez ffmpeg), wstępny montaż → XML dla Premiere
+(`agents/rough_cut.py`, `services/xmeml.py`, ekran `/montaz`), panel UXP `backend/app/premiere_panel/` (wydawany
+jako .ccx przez `GET /api/premiere/panel`), aktualizacje programu z wydań GitHuba (`services/app_update.py`).
+Testy: `tests/test_stage5*.py`, sztuczne nagrania z `tests/media_fixtures.py`. Nowe pliki danych dla spakowanego
+programu dopisuj do `datas` w `packaging/ytcreator.spec`.
+
 Dane w trakcie developmentu: `./.data/` (ustawione w `backend/.env`, plik poza repo; wzór w `.env.example`).
 Migracje: `backend/app/db/migrations/versions/` (alembic, uruchamiane automatycznie przy starcie).
