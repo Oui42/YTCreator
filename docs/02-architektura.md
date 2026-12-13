@@ -50,7 +50,8 @@ YTCreator/
 │  ├─ app/
 │  │  ├─ main.py                # FastAPI app, routery, migracje + odzyskanie przerwanych zadań, truststore
 │  │  ├─ api/                   # routery HTTP: system (AI/sprzęt), app_settings, content (etap 1)
-│  │  ├─ services/              # settings_store, ai_config, profiles (aktywny profil), embeddings (cache wektorów)
+│  │  ├─ services/              # settings_store, ai_config, profiles (aktywny profil), embeddings (cache wektorów),
+│  │  │                         # export (.docx/PDF), asr (faster-whisper), updater (aktualizacja yt-dlp)
 │  │  ├─ core/
 │  │  │  ├─ config.py           # ustawienia (pydantic-settings, .env)
 │  │  │  ├─ hardware.py         # wykrywanie sprzętu
@@ -80,9 +81,11 @@ YTCreator/
 │     ├─ pages/                 # Dashboard, Ideas, Scripts, ScriptEditor, Materials (Nowości/Filmy), Channel, settings/*
 │     ├─ components/            # Layout, JobBar, ScriptOptionsDialog, ui.tsx (Modal, Badge, ChipsInput…)
 │     ├─ lib/                   # api.ts (klient), events.ts (SSE + klucze zapytań), queries.ts, format.ts, theme.ts
-│     └─ i18n/pl.json
+│     └─ i18n/pl.json, en.json   # słowniki UI (test pilnuje tych samych kluczy i {zmiennych})
+├─ packaging/                   # ytcreator.spec (PyInstaller), ytcreator.iss (Inno Setup), launcher.py
 └─ scripts/
    ├─ install.ps1               # zależności, build frontendu, ikona, skrót na pulpicie (program bez konsoli)
+   ├─ build.ps1                 # spakowany program dist\YTCreator\YTCreator.exe + instalator (jeśli jest Inno Setup)
    └─ start.ps1                 # tryb deweloperski w przeglądarce (-Dev: Vite + --reload)
 ```
 
@@ -177,7 +180,17 @@ POST /api/scripts/{id}/versions   GET /api/scripts/{id}/versions/{n}
 POST /api/scripts/{id}/regenerate {options}   — najpierw zapisuje bieżący szkic jako wersję użytkownika
 POST /api/scripts/{id}/assist {action, selection, before, after, instruction} → NDJSON {t}… {done}|{error};
      niczego nie zapisuje (zmianę wprowadza edytor po „Zastąp”)
+POST /api/scripts/{id}/export {format: docx|pdf, markdown?} → plik (bieżący tekst z edytora, bez zapisu)
+GET/PUT /api/asr {enabled, model}   POST /api/asr/download {model} → zadanie „asr_model”
+GET/PUT /api/ytdlp {auto}   POST /api/ytdlp/update → zadanie „ytdlp”
 ```
+
+Spakowany program (`scripts/build.ps1`): PyInstaller w trybie folderu; pliki dołączone w układzie jak `backend/`
+(`app/agents/prompts`, `app/db/migrations`, `alembic.ini`, ikona) plus `frontend_dist/`; `core/config.py` przy
+`sys.frozen` bierze je z `sys._MEIPASS`. yt-dlp jest dołączony jako zwykłe pliki `.py` (poza archiwum PYZ), żeby
+nowsza wersja z `<dane>/runtime/yt-dlp/` wstawiona na początek `sys.path` (`services/updater.activate()` na samym
+początku `app/main.py`) mogła go zastąpić. Instalator Inno Setup instaluje per użytkownik
+(`%LOCALAPPDATA%\Programs\YTCreator`) bez uprawnień administratora; dane zostają w `%LOCALAPPDATA%\YTCreator`.
 
 Harmonogram (`core/scheduler.py`): pętla asyncio uruchamiana w `lifespan`, co 30 s sprawdza ustawienie
 `schedule`; o ustalonej godzinie lokalnej (albo później tego samego dnia, jeśli program był wyłączony) kolejkuje

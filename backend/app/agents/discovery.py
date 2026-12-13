@@ -329,7 +329,7 @@ async def discover(ctx: JobContext, profile_id: int, start: float = 0.0, span: f
             except Exception:  # noqa: BLE001
                 return
             feed_url = found
-        if info.entries:
+        if info.entries or (site.may_be_empty and feed_url == site.feed):
             verified.append((site, sim, feed_url or info.feed_url, info.feed_url))
 
     await asyncio.gather(*(verify(site, sim) for site, sim in chosen_sites))

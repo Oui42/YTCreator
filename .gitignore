@@ -22,3 +22,7 @@ frontend/dist/
 Thumbs.db
 .vscode/
 .idea/
+
+# packaging output
+/dist/
+/build/

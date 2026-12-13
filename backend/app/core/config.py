@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import os
+import sys
 from functools import lru_cache
 from pathlib import Path
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-BACKEND_DIR = Path(__file__).resolve().parents[2]
+# Packaged program (PyInstaller): bundled files live in sys._MEIPASS, laid out like backend/.
+FROZEN = bool(getattr(sys, "frozen", False))
+BACKEND_DIR = Path(getattr(sys, "_MEIPASS", "")) if FROZEN else Path(__file__).resolve().parents[2]
 REPO_DIR = BACKEND_DIR.parent
 
 
@@ -42,7 +45,7 @@ class Settings(BaseSettings):
 
     @property
     def frontend_dist(self) -> Path:
-        return REPO_DIR / "frontend" / "dist"
+        return BACKEND_DIR / "frontend_dist" if FROZEN else REPO_DIR / "frontend" / "dist"
 
 
 @lru_cache

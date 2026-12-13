@@ -3,19 +3,21 @@ import { EditorView } from "@codemirror/view";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import CodeMirror, { type ReactCodeMirrorRef, type ViewUpdate } from "@uiw/react-codemirror";
 import clsx from "clsx";
-import { ArrowLeft, Copy, Download, History, RefreshCw, Save, Sparkles, Wand2 } from "lucide-react";
+import { ArrowLeft, Copy, History, MonitorPlay, RefreshCw, Save, Sparkles, Wand2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import { Link, useParams } from "react-router";
 import remarkGfm from "remark-gfm";
 import AssistDialog, { DiffView, type AssistTarget } from "../components/AssistDialog";
+import ExportMenu from "../components/ExportMenu";
+import Prompter from "../components/Prompter";
 import ScriptOptionsDialog from "../components/ScriptOptionsDialog";
 import { Badge, ErrorNote, ExternalLink, Modal, ProgressBar, Segmented, Spinner } from "../components/ui";
 import { t } from "../i18n";
 import { content, type Script, type ScriptDetail, type ScriptOptions } from "../lib/api";
 import { contentKeys, onScriptEvent, useActiveJob } from "../lib/events";
 import { diffLines, diffStats, locate, scriptSections } from "../lib/diff";
-import { formatDateTime, slugify } from "../lib/format";
+import { formatDateTime } from "../lib/format";
 import { useResolvedTheme } from "../lib/theme";
 
 type View = "edit" | "split" | "preview";
@@ -65,6 +67,7 @@ export default function ScriptEditorPage() {
   const [regen, setRegen] = useState(false);
   const [notice, setNotice] = useState("");
   const [assist, setAssist] = useState<AssistTarget | null>(null);
+  const [prompter, setPrompter] = useState(false);
   const [selection, setSelection] = useState<[number, number]>([0, 0]);
   const editorRef = useRef<ReactCodeMirrorRef>(null);
   const loadedFor = useRef<string>("");
@@ -175,21 +178,6 @@ export default function ScriptEditorPage() {
     }
     flashNotice(t("assist.applied"));
   };
-  const exportMd = async () => {
-    const filename = `${slugify(script.title)}.md`;
-    const api = window.pywebview?.api;
-    if (api?.save_text_file) {
-      if (await api.save_text_file(filename, text)) flashNotice(t("editor.exported"));
-      return;
-    }
-    const url = URL.createObjectURL(new Blob([text], { type: "text/markdown;charset=utf-8" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
   return (
     <div className="-mx-4">
       <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -279,10 +267,18 @@ export default function ScriptEditorPage() {
             <Copy className="h-4 w-4" aria-hidden />
             {t("editor.copy")}
           </button>
-          <button type="button" className="btn-primary" disabled={generating} onClick={() => void exportMd()}>
-            <Download className="h-4 w-4" aria-hidden />
-            {t("editor.export")}
+          <button type="button" className="btn-secondary" disabled={generating || !text.trim()} onClick={() => setPrompter(true)}>
+            <MonitorPlay className="h-4 w-4" aria-hidden />
+            {t("prompter.open")}
           </button>
+          <ExportMenu
+            scriptId={script.id}
+            title={script.title}
+            text={text}
+            disabled={generating}
+            onDone={() => flashNotice(t("editor.exported"))}
+            onError={(m) => flashNotice(m)}
+          />
         </div>
       </div>
 
@@ -383,6 +379,7 @@ export default function ScriptEditorPage() {
       </div>
 
       <AssistDialog scriptId={id} target={assist} onClose={() => setAssist(null)} onAccept={applyAssist} />
+      {prompter && <Prompter markdown={text} onClose={() => setPrompter(false)} />}
       <VersionModal
         scriptId={id}
         current={text}

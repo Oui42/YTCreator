@@ -201,6 +201,7 @@ export function VideoCard({ m, names }: { m: Material; names: Record<string, str
           {m.extra.format && <Badge tone="accent">{m.extra.format}</Badge>}
           <Relevance value={m.relevance} />
           {v && !v.has_transcript && <span className="text-xs muted">{t("materials.noTranscript")}</span>}
+          {v?.transcript_asr && <span className="text-xs muted" title={t("materials.asrHelp")}>{t("materials.asr")}</span>}
         </div>
       </div>
     </article>

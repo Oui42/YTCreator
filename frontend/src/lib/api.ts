@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 export type Role = "fast" | "main" | "writer" | "embed";
 
 export interface GpuInfo {
@@ -78,7 +79,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
     });
   } catch {
-    throw new ApiError("Brak połączenia z aplikacją", 0);
+    throw new ApiError(t("errors.offline"), 0);
   }
   if (!res.ok) {
     let detail = `HTTP ${res.status}`;
@@ -118,7 +119,35 @@ export interface YouTubeApiInfo {
   used_today: number;
 }
 
+export type AsrModel = "tiny" | "base" | "small" | "medium";
+
+export interface AsrInfo {
+  enabled: boolean;
+  model: AsrModel;
+  available: boolean;
+  downloaded: AsrModel[];
+  sizes_mb: Record<AsrModel, number>;
+  per_run: number;
+}
+
+export interface YtdlpStatus {
+  version: string;
+  latest: string | null;
+  last_check: string | null;
+  auto: boolean;
+  restart_needed: boolean;
+  pending: string | null;
+}
+
 export const api = {
+  ytdlp: () => request<YtdlpStatus>("/api/ytdlp"),
+  saveYtdlp: (auto: boolean) => request<YtdlpStatus>("/api/ytdlp", { method: "PUT", body: JSON.stringify({ auto }) }),
+  updateYtdlp: () => request<Job>("/api/ytdlp/update", { method: "POST" }),
+  asr: () => request<AsrInfo>("/api/asr"),
+  saveAsr: (body: { enabled: boolean; model: AsrModel }) =>
+    request<AsrInfo>("/api/asr", { method: "PUT", body: JSON.stringify(body) }),
+  downloadAsr: (model: AsrModel) =>
+    request<Job>("/api/asr/download", { method: "POST", body: JSON.stringify({ enabled: true, model }) }),
   schedule: () => request<ScheduleInfo>("/api/schedule"),
   saveSchedule: (body: ScheduleSettings) =>
     request<ScheduleInfo>("/api/schedule", { method: "PUT", body: JSON.stringify(body) }),
@@ -323,6 +352,7 @@ export interface Material {
     thumbnail_url: string | null;
     outlier_score: number | null;
     has_transcript: boolean;
+    transcript_asr?: boolean;
   } | null;
   extra: { format?: string; hook?: string; why_it_works?: string };
 }
@@ -440,7 +470,7 @@ export async function assistStream(
     });
   } catch (e) {
     if (signal.aborted) throw e;
-    throw new ApiError("Brak połączenia z aplikacją", 0);
+    throw new ApiError(t("errors.offline"), 0);
   }
   if (!res.ok || !res.body) {
     let detail = `HTTP ${res.status}`;
@@ -469,7 +499,7 @@ export async function assistStream(
       if (msg.done !== undefined) return msg.done;
     }
   }
-  throw new ApiError("Odpowiedź AI urwała się", 500);
+  throw new ApiError(t("errors.streamCut"), 500);
 }
 
 export type TrendDirection = "new" | "up" | "flat" | "down";
@@ -499,6 +529,25 @@ export interface TrendDetail {
   trend: Trend;
   materials: Material[];
   ideas: IdeaWithSources[];
+}
+
+/** Word/PDF file built by the backend from the editor's current text. */
+export async function exportScript(id: number, format: "docx" | "pdf", markdown: string): Promise<Blob> {
+  const res = await fetch(`/api/scripts/${id}/export`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ format, markdown }),
+  });
+  if (!res.ok) {
+    let detail = "";
+    try {
+      detail = ((await res.json()) as { detail?: string }).detail ?? "";
+    } catch {
+      /* not JSON */
+    }
+    throw new ApiError(detail || `Błąd ${res.status}`, res.status);
+  }
+  return res.blob();
 }
 
 export const content = {

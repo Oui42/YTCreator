@@ -702,3 +702,85 @@ def test_scheduler_runs_confirmed_profiles(client: TestClient, monkeypatch: pyte
     assert started == [1, 3] and s_.queue == []
     asyncio.run(s_.tick(late))
     assert started == [1, 3]  # once a day
+
+
+def test_export_parser_and_files() -> None:
+    from app.services import export
+
+    md = (
+        "# Tytuł filmu\n\n## 1. Wstęp _(~1:10)_\n\n"
+        "Cześć! To **ważne** i *pochylone* — zobacz [Blender](https://blender.org).\n"
+        "Druga linia akapitu.\n\n> [EKRAN] Logo programu.\n\n"
+        "- punkt pierwszy\n- punkt drugi\n\n1. krok\n\n---\n\n"
+        "## Źródła\n"
+    )
+    blocks = export.parse(md)
+    kinds = [b.kind for b in blocks]
+    assert kinds == [
+        "heading",
+        "heading",
+        "paragraph",
+        "quote",
+        "bullet",
+        "bullet",
+        "number",
+        "rule",
+        "heading",
+    ]
+    para = blocks[2]
+    assert export.plain(para.runs).endswith("Druga linia akapitu.")
+    assert any(r.bold and r.text == "ważne" for r in para.runs)
+    assert any(r.href == "https://blender.org" for r in para.runs)
+
+    docx = export.to_docx(md, "Tytuł")
+    assert docx[:2] == b"PK"  # a zip container
+    if export.find_fonts() is not None:
+        pdf = export.to_pdf(md, "Tytuł")
+        assert pdf.startswith(b"%PDF")
+
+
+def test_export_endpoint(client: TestClient) -> None:
+    from sqlmodel import Session
+
+    from app.db.models import ChannelProfile, Script
+    from app.db.session import get_engine
+
+    with Session(get_engine()) as s:
+        p = ChannelProfile(name="K", status="active")
+        s.add(p)
+        s.commit()
+        s.add(Script(profile_id=p.id, title="Test", draft_md="# Test\n\nTreść."))  # type: ignore[arg-type]
+        s.commit()
+    r = client.post("/api/scripts/1/export", json={"format": "docx", "markdown": "# Inny\n\nŻółw."})
+    assert r.status_code == 200 and r.content[:2] == b"PK"
+    assert client.post("/api/scripts/99/export", json={"format": "docx"}).status_code == 404
+
+
+def test_asr_settings_and_fallback(
+    client: TestClient, fakes: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.services import asr
+
+    out = client.get("/api/asr").json()
+    assert out["enabled"] is False and out["downloaded"] == []  # off by default, nothing downloaded
+    assert client.put("/api/asr", json={"enabled": True, "model": "huge"}).status_code == 422
+    assert client.put("/api/asr", json={"enabled": True, "model": "base"}).json()["model"] == "base"
+    assert asr.ready() is None  # model not downloaded yet
+
+    # with a "downloaded" model, videos without subtitles get a recognised transcript
+    monkeypatch.setattr(asr, "downloaded", lambda name: True)
+    monkeypatch.setattr(asr, "package_available", lambda: True)
+    heard: list[str] = []
+
+    def fake_transcribe(video_id: str, language: str | None) -> str:
+        heard.append(video_id)
+        return "Rozpoznany tekst filmu."
+
+    monkeypatch.setattr(asr, "transcribe_video", fake_transcribe)
+    monkeypatch.setattr(youtube, "transcript", lambda vid, preferred=None, max_chars=60000: None)
+    wait_job(client, client.post("/api/profile/analyze", json={"url": CHANNEL}).json()["id"])
+    done = wait_job(client, client.post("/api/runs").json()["id"])
+    assert done["status"] == "done", done
+    assert done["result"]["asr"] == len(heard) == asr.per_run("mid_gpu")
+    videos = client.get("/api/materials", params={"kind": "video", "days": 90}).json()
+    assert sum(1 for v in videos if v["video"]["transcript_asr"]) == len(heard)

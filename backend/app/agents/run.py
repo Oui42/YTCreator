@@ -48,7 +48,9 @@ async def full_run(ctx: JobContext, profile_id: int) -> dict[str, Any]:
         stats["selected"] = {k: len(v) for k, v in selected.items()}
         rest = 1 - (base + 0.2)
         p = base + 0.2
-        await analyze.enrich_videos(ctx, selected["videos"], p, rest * 0.12)
+        asr_count = await analyze.enrich_videos(ctx, selected["videos"], p, rest * 0.12)
+        if asr_count:
+            stats["asr"] = asr_count
         p += rest * 0.12
         stats["articles"] = await analyze.analyze_articles(
             ctx, profile_id, selected["articles"], p, rest * 0.28

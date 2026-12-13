@@ -24,6 +24,7 @@ import {
   type RoleStatus,
 } from "../../lib/api";
 import { queryKeys, useAiStatus, useHardware } from "../../lib/queries";
+import AsrSection from "./AsrSection";
 
 function Section({ title, help, children, aside }: { title: string; help?: string; children: ReactNode; aside?: ReactNode }) {
   return (
@@ -76,6 +77,7 @@ export default function AiHardwareTab() {
       <HardwareSection />
       <ProfileSection status={data} />
       <ModelsSection status={data} />
+      <AsrSection />
     </div>
   );
 }

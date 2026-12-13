@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
+import os
 import threading
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -12,13 +14,18 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 
-from app import __version__
-from app.api import app_settings, content, system
-from app.core.config import get_settings
-from app.core.hardware import detect_hardware
-from app.core.jobs import jobs
-from app.core.scheduler import scheduler
-from app.db.session import run_migrations
+from app.services import updater
+
+if not os.environ.get("YTC_BUILTIN_YTDLP"):  # tests use the installed yt-dlp
+    updater.activate()  # a newer downloaded yt-dlp must be first on sys.path before anything imports it
+
+from app import __version__  # noqa: E402
+from app.api import app_settings, content, system  # noqa: E402
+from app.core.config import get_settings  # noqa: E402
+from app.core.hardware import detect_hardware  # noqa: E402
+from app.core.jobs import jobs  # noqa: E402
+from app.core.scheduler import scheduler  # noqa: E402
+from app.db.session import run_migrations  # noqa: E402
 
 log = logging.getLogger("ytcreator")
 
@@ -38,8 +45,21 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     threading.Thread(target=detect_hardware, name="detect-hardware", daemon=True).start()
     log.info("YTCreator %s — dane w %s", __version__, get_settings().resolved_data_dir)
     scheduler.start()
+    update_task = asyncio.get_running_loop().create_task(_update_ytdlp_later())
     yield
+    update_task.cancel()
     await scheduler.stop()
+
+
+async def _update_ytdlp_later() -> None:
+    """Once a day, a minute after start: fetch a newer yt-dlp if automatic updates are on."""
+    await asyncio.sleep(60)
+    if os.environ.get("YTC_BUILTIN_YTDLP") or not updater.read_state().get("auto", True):
+        return
+    try:
+        await asyncio.to_thread(updater.check_and_update)
+    except Exception as exc:  # noqa: BLE001 — no network etc.: try again next start
+        log.info("Sprawdzanie aktualizacji yt-dlp: %s", exc)
 
 
 def create_app() -> FastAPI:

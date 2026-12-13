@@ -307,6 +307,25 @@ class JsApi:
         Path(path).write_text(content, encoding="utf-8")
         return True
 
+    def save_binary_file(self, filename: str, content_b64: str) -> bool:
+        """Native "Save as" dialog for exported Word/PDF files (content comes base64-encoded)."""
+        import base64
+
+        import webview
+
+        ext = Path(filename).suffix.lower()
+        kinds = {".docx": "Dokument Word (*.docx)", ".pdf": "Dokument PDF (*.pdf)"}
+        result = self._app.window.create_file_dialog(
+            webview.FileDialog.SAVE,
+            save_filename=filename,
+            file_types=(kinds.get(ext, "Wszystkie pliki (*.*)"), "Wszystkie pliki (*.*)"),
+        )
+        if not result:
+            return False
+        path = result if isinstance(result, str) else result[0]
+        Path(path).write_bytes(base64.b64decode(content_b64))
+        return True
+
 
 def main() -> None:
     try:

@@ -4,7 +4,8 @@
 
 1. **Jedna główna akcja na ekran**, wyraźnie wyróżniona (np. „Odśwież analizę”, „Generuj scenariusz”).
 2. **Język ludzki, po polsku.** Bez „embedding”, „token”, „inference” w głównym UI — te tylko w Ustawieniach
-   zaawansowanych / trybie szczegółowym. Np. „Model pisze scenariusz… (sekcja 3 z 7)”.
+   zaawansowanych / trybie szczegółowym. Np. „Model pisze scenariusz… (sekcja 3 z 7)”. Od etapu 4 interfejs
+   ma też wersję angielską (`en.json`, Ustawienia → Aplikacja); komunikaty postępu z backendu są po polsku.
 3. **Zawsze widać, co się dzieje:** pasek zadań w tle (postęp, szacowany czas, „Anuluj”), puste stany
    z instrukcją, co zrobić („Brak pomysłów — kliknij Odśwież analizę, potrwa ok. 10 min”).
 4. **Każda informacja AI ma źródło** — linki/ikony źródeł przy streszczeniach, trendach i pomysłach.
@@ -88,7 +89,12 @@ potem materiały źródłowe. Status sprzętu/modelu w rogu (zielony/żółty/cz
     czerwone usunięte) z przyciskami Zastąp · Inna propozycja · Zostaw mój tekst. W historii wersja może być
     porównana z obecnym tekstem (porównanie dwóch dowolnych wersji — później).
 - Autozapis szkicu co kilka sekund; ostrzeżenie przy zamykaniu, jeśli zapis się nie udał.
-- Później: tryb promptera (duża czcionka, przewijanie, tylko teksty „Mówię”).
+- **Eksport (etap 4):** menu „Eksportuj” → Word (.docx), PDF, Markdown; w programie natywne okno zapisu,
+  w przeglądarce pobranie pliku. Eksportowany jest bieżący tekst z edytora.
+- **Prompter (etap 4):** pełnoekranowa nakładka z czarnym tłem: Start/Pauza (Spacja lub kliknięcie), tempo
+  w słowach na minutę (↑/↓), wielkość tekstu, lustro (do szyby promptera), opcjonalne wskazówki ekranowe,
+  linia czytania na 1/3 wysokości, czas upłynięty/całkowity; bez sekcji Źródła i Do weryfikacji. Ustawienia
+  zapamiętywane.
 
 ### Wiele kanałów (etap 2)
 - Przełącznik kanału na górze menu (avatar + nazwa); lista kanałów, „Dodaj kanał”, „Zarządzaj kanałami”.

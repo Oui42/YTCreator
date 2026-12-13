@@ -66,7 +66,7 @@ export default function Layout() {
 
         <ProfileSwitcher />
 
-        <nav className="flex-1 space-y-4 overflow-y-auto px-3" aria-label="Główne menu">
+        <nav className="flex-1 space-y-4 overflow-y-auto px-3" aria-label={t("nav.mainMenu")}>
           {groups.map((group, i) => (
             <ul key={i} className={clsx("space-y-0.5", i > 0 && "border-t border-zinc-200 pt-4 dark:border-zinc-800")}>
               {group.map((item) => (

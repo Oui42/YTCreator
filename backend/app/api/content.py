@@ -9,7 +9,7 @@ from datetime import timedelta
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import func
 from sqlmodel import Session, col, delete, select
@@ -433,7 +433,8 @@ def _material(item: Item, an: ItemAnalysis | None, meta: VideoMeta | None, src: 
                 "duration_s": meta.duration_s,
                 "thumbnail_url": meta.thumbnail_url,
                 "outlier_score": meta.outlier_score,
-                "has_transcript": meta.transcript_status == "ok",
+                "has_transcript": meta.transcript_status in ("ok", "asr"),
+                "transcript_asr": meta.transcript_status == "asr",
             }
             if meta
             else None
@@ -782,6 +783,32 @@ async def assist_script(script_id: int, body: AssistIn, session: SessionDep) -> 
             yield json.dumps({"error": "AI nie odpowiedziało. Sprawdź, czy silnik AI działa."}) + "\n"
 
     return StreamingResponse(gen(), media_type="application/x-ndjson")
+
+
+class ExportIn(BaseModel):
+    format: Literal["docx", "pdf"]
+    markdown: str | None = Field(default=None, max_length=500_000)  # the editor's current text
+
+
+EXPORT_TYPES = {
+    "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "pdf": "application/pdf",
+}
+
+
+@router.post("/scripts/{script_id}/export")
+def export_script(script_id: int, body: ExportIn, session: SessionDep) -> Response:
+    from app.services import export
+
+    script = _own_script(session, script_id)
+    text = body.markdown if body.markdown is not None else script.draft_md
+    try:
+        data = (
+            export.to_docx(text, script.title) if body.format == "docx" else export.to_pdf(text, script.title)
+        )
+    except export.ExportError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return Response(content=data, media_type=EXPORT_TYPES[body.format])
 
 
 @router.post("/scripts/{script_id}/regenerate")

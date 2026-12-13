@@ -1,7 +1,10 @@
+import os
 from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+
+os.environ["YTC_BUILTIN_YTDLP"] = "1"
 from fastapi.testclient import TestClient
 
 from app.core import hardware

@@ -116,5 +116,12 @@ Etap 3 (w toku, 2026-12-13): TrendAnalyst (`agents/trends.py`, ekran `/trendy`),
 ustawienia `services/schedule.py`, domyślnie wyłączony) i limit czasu analizy (`JobContext.deadline`), opcjonalny
 klucz YouTube API (`collectors/youtube_api.py`, licznik limitu w tabeli `setting`), kreator `/start`.
 
+Etap 4 (w toku, 2026-12-13): eksport .docx/PDF (`services/export.py`, menu w edytorze) i prompter
+(`components/Prompter.tsx`, `lib/prompter.ts`), opcjonalne rozpoznawanie mowy (`services/asr.py`, faster-whisper na
+CPU; PyAV przypięty `<16`), aktualizacja yt-dlp (`services/updater.py`; testy ustawiają `YTC_BUILTIN_YTDLP=1`),
+katalog wielu nisz + arXiv/GitHub, interfejs po angielsku (`i18n/en.json` — każdy nowy klucz dodawaj do obu
+słowników, pilnuje tego `i18n.test.ts`). Spakowany program: `.\scripts\build.ps1` → `dist\YTCreator\YTCreator.exe`
+i instalator `dist\YTCreator-<wersja>-setup.exe` (Inno Setup jest w `%LOCALAPPDATA%\Programs\Inno Setup 6`).
+
 Dane w trakcie developmentu: `./.data/` (ustawione w `backend/.env`, plik poza repo; wzór w `.env.example`).
 Migracje: `backend/app/db/migrations/versions/` (alembic, uruchamiane automatycznie przy starcie).

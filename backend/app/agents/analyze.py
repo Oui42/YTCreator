@@ -19,6 +19,7 @@ from app.db.session import get_engine
 from app.llm.client import OllamaError
 from app.llm.profiles import Role
 from app.llm.service import chat_json, render_prompt, untrusted
+from app.services import asr
 from app.services.ai_config import load_ai_config
 from app.services.embeddings import embed_one, ensure
 from app.services.profiles import FORMATS, profile_text
@@ -165,8 +166,8 @@ async def prefilter(ctx: JobContext, profile_id: int) -> dict[str, list[int]]:
     return {"articles": articles, "videos": videos}
 
 
-async def enrich_videos(ctx: JobContext, item_ids: list[int], start: float, span: float) -> None:
-    """Details (duration, likes, description) and transcripts for selected videos."""
+async def enrich_videos(ctx: JobContext, item_ids: list[int], start: float, span: float) -> int:
+    """Details (duration, likes, description) and transcripts for selected videos; returns ASR count."""
     sem = asyncio.Semaphore(3)
     done = 0
     batch: dict[str, dict[str, Any]] = {}
@@ -178,8 +179,15 @@ async def enrich_videos(ctx: JobContext, item_ids: list[int], start: float, span
         except youtube.YouTubeError as exc:
             log.info("YouTube API: %s", exc)
 
+    # speech recognition for the best videos without subtitles (optional, off by default)
+    asr_left = 0
+    if item_ids and asr.ready():
+        with Session(get_engine()) as s:
+            asr_left = asr.per_run(load_ai_config(s).profile.id)
+    asr_used = 0
+
     async def one(item_id: int) -> None:
-        nonlocal done
+        nonlocal done, asr_left, asr_used
         async with sem:
             ctx.check()
             if ctx.out_of_time():
@@ -196,10 +204,21 @@ async def enrich_videos(ctx: JobContext, item_ids: list[int], start: float, span
                 except Exception as exc:  # noqa: BLE001
                     log.info("Szczegóły %s: %s", item.external_id, exc)
             text = None
+            via_asr = False
             if meta.transcript_status in ("none", "error"):
                 text = await asyncio.to_thread(
                     youtube.transcript, item.external_id, [item.lang or "en", "en"]
                 )
+                if not text and asr_left > 0 and not ctx.out_of_time():
+                    asr_left -= 1
+                    ctx.progress(
+                        start + span * done / max(len(item_ids), 1),
+                        "Rozpoznaję mowę w filmie bez napisów…",
+                        force=True,
+                    )
+                    text = await asyncio.to_thread(asr.transcribe_video, item.external_id, item.lang)
+                    via_asr = bool(text)
+                    asr_used += via_asr
             with Session(get_engine()) as s:
                 item = s.get(Item, item_id)
                 meta = s.get(VideoMeta, item_id)
@@ -214,7 +233,7 @@ async def enrich_videos(ctx: JobContext, item_ids: list[int], start: float, span
                         item.raw_text = details["description"]
                 if meta.transcript_status in ("none", "error"):
                     meta.transcript = text or ""
-                    meta.transcript_status = "ok" if text else "missing"
+                    meta.transcript_status = ("asr" if via_asr else "ok") if text else "missing"
                 s.add(item)
                 s.add(meta)
                 s.commit()
@@ -225,6 +244,7 @@ async def enrich_videos(ctx: JobContext, item_ids: list[int], start: float, span
             )
 
     await asyncio.gather(*(one(i) for i in item_ids))
+    return asr_used
 
 
 async def analyze_articles(

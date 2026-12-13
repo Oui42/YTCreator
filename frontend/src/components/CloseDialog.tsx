@@ -6,6 +6,7 @@ interface PywebviewApi {
   minimize_to_tray: (remember: boolean) => Promise<void>;
   quit_app: (remember: boolean) => Promise<void>;
   save_text_file: (filename: string, content: string) => Promise<boolean>;
+  save_binary_file?: (filename: string, contentBase64: string) => Promise<boolean>;
 }
 
 declare global {

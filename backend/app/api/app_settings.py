@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -12,7 +12,9 @@ from sqlmodel import Session
 from app.collectors import youtube_api
 from app.collectors.youtube import YouTubeError
 from app.core.config import get_settings
+from app.core.jobs import JobContext, jobs
 from app.core.scheduler import is_due, mark_today_if_past, parse_time, scheduler
+from app.db.models import Job
 from app.db.session import get_session
 from app.desktop import state
 from app.services.schedule import LAST_SCHEDULED_KEY, ScheduleSettings, load_schedule, save_schedule
@@ -115,6 +117,106 @@ def update_youtube_api(body: YouTubeApiIn, session: SessionDep) -> YouTubeApiOut
         cfg.key = key
     youtube_api.save_settings(session, cfg)
     return _youtube_out(session)
+
+
+class AsrOut(BaseModel):
+    enabled: bool
+    model: str
+    available: bool  # the speech recognition library loads on this computer
+    downloaded: list[str]
+    sizes_mb: dict[str, int]
+    per_run: int
+
+
+def _asr_out(session: Session) -> AsrOut:
+    from app.services import asr
+    from app.services.ai_config import load_ai_config
+
+    cfg = asr.load_settings(session)
+    return AsrOut(
+        enabled=cfg.enabled,
+        model=cfg.model,
+        available=asr.package_available(),
+        downloaded=[m for m in asr.MODEL_SIZES_MB if asr.downloaded(m)],
+        sizes_mb=asr.MODEL_SIZES_MB,
+        per_run=asr.per_run(load_ai_config(session).profile.id),
+    )
+
+
+class AsrIn(BaseModel):
+    enabled: bool
+    model: Literal["tiny", "base", "small", "medium"] = "small"
+
+
+@router.get("/asr")
+def read_asr(session: SessionDep) -> AsrOut:
+    return _asr_out(session)
+
+
+@router.put("/asr")
+def update_asr(body: AsrIn, session: SessionDep) -> AsrOut:
+    from app.services import asr
+
+    asr.save_settings(session, asr.AsrSettings(enabled=body.enabled, model=body.model))
+    return _asr_out(session)
+
+
+@router.post("/asr/download")
+async def download_asr_model(body: AsrIn) -> Job:
+    import asyncio
+
+    from app.services import asr
+
+    if not asr.package_available():
+        raise HTTPException(
+            status_code=422, detail="Biblioteka rozpoznawania mowy nie działa na tym komputerze."
+        )
+    if jobs.active("asr_model"):
+        raise HTTPException(status_code=409, detail="Model już się pobiera.")
+    name = body.model
+    size = asr.MODEL_SIZES_MB[name]
+
+    async def fn(ctx: JobContext) -> dict[str, Any]:
+        ctx.progress(0.05, f"Pobieram model rozpoznawania mowy ({size} MB)…", force=True)
+        await asyncio.to_thread(asr.download, name)
+        return {"model": name}
+
+    return jobs.submit("asr_model", "Pobieranie modelu mowy", fn)
+
+
+class YtdlpIn(BaseModel):
+    auto: bool
+
+
+@router.get("/ytdlp")
+def read_ytdlp() -> dict[str, Any]:
+    from app.services import updater
+
+    return updater.status()
+
+
+@router.put("/ytdlp")
+def update_ytdlp_settings(body: YtdlpIn) -> dict[str, Any]:
+    from app.services import updater
+
+    updater.write_state(auto=body.auto)
+    return updater.status()
+
+
+@router.post("/ytdlp/update")
+async def update_ytdlp() -> Job:
+    import asyncio
+
+    from app.services import updater
+
+    if jobs.active("ytdlp"):
+        raise HTTPException(status_code=409, detail="Aktualizacja już trwa.")
+
+    async def fn(ctx: JobContext) -> dict[str, Any]:
+        ctx.progress(0.1, "Sprawdzam najnowszą wersję narzędzia YouTube…", force=True)
+        return await asyncio.to_thread(updater.check_and_update, True)
+
+    return jobs.submit("ytdlp", "Aktualizacja narzędzia YouTube", fn)
 
 
 @router.post("/desktop/show")

@@ -60,12 +60,16 @@ Zasada: każdy etap kończy się działającą, używalną aplikacją, którą u
 - Test na prawdziwych danych (kanał testowy): z 162 materiałów 2 trendy („Rola AI w grafice”, „Nowe funkcje
   Photoshop 2027”); największe grupy były z jednego kanału i słusznie odpadły.
 
-### Etap 4 — Wygoda i dystrybucja
-- [ ] ASR (faster-whisper) dla filmów bez napisów
-- [ ] Eksport .docx/PDF, tryb promptera
-- [ ] Katalogi startowe dla innych nisz (gaming, tech, kulinaria…) i interfejs w innych językach
-- [ ] Auto-aktualizacja yt-dlp; pakowanie do jednego .exe/instalatora (PyInstaller + Inno Setup) — bez wymogu Pythona i Node
-- [ ] Opcjonalnie: arXiv cs.GR, GitHub releases, Google Trends; analiza komentarzy (pytania widzów)
+### Etap 4 — Wygoda i dystrybucja (w toku, 2026-12-13)
+- [x] ASR (faster-whisper, CPU int8) dla filmów bez napisów — opcjonalne, domyślnie wyłączone, model pobierany
+      na żądanie (Ustawienia → AI i sprzęt)
+- [x] Eksport .docx/PDF (i Markdown) z menu edytora; tryb promptera (pełny ekran, tempo w słowach/min, lustro)
+- [x] Katalog startowy dla innych nisz (gaming, tech, kulinaria, foto/film, muzyka, programowanie; strony PL i EN)
+- [x] Interfejs po angielsku (`en.json`, przełącznik w Ustawienia → Aplikacja); komunikaty backendu nadal po polsku
+- [x] Auto-aktualizacja yt-dlp (PyPI + SHA-256, raz dziennie, działa po restarcie)
+- [x] Pakowanie: PyInstaller (folder z `YTCreator.exe`) + instalator Inno Setup — `scripts\build.ps1`
+- [x] arXiv (cs.GR, cs.CV) i wydania z GitHuba (ComfyUI, Krita) jako kandydaci źródeł
+- [ ] Google Trends — pominięte (brak stabilnego dostępu bez klucza); analiza komentarzy — do następnego etapu
 
 ## Dziennik decyzji
 
@@ -109,6 +113,15 @@ Zasada: każdy etap kończy się działającą, używalną aplikacją, którą u
 | 2026-12-13 | Limit czasu analizy dotyczy też analizy ręcznej i przerywa tylko streszczanie, nie trendy ani pomysły | Na słabym sprzęcie analiza zawsze kończy się pomysłami |
 | 2026-12-13 | Klucz YouTube API w ustawieniach (lub `.env`), wysyłany w nagłówku; API tylko tam, gdzie daje przewagę (wyszukiwanie z datami — maks. 10 na odkrywanie, szczegóły filmów hurtem), reszta bez klucza | Limit 10 000 jednostek; `search.list` kosztuje 100 |
 | 2026-12-13 | Kreator: AI przed linkiem do kanału | Analiza kanału wymaga działających modeli |
+| 2026-12-13 | Eksport po stronie backendu: python-docx i fpdf2 z systemową czcionką TTF (Arial/Calibri/DejaVu); w programie natywne okno zapisu | Bez LibreOffice/Pandoc; polskie znaki w PDF wymagają czcionki Unicode |
+| 2026-12-13 | Prompter liczy tempo w słowach na minutę (domyślnie 140), bez sekcji Źródła/Do weryfikacji, wskazówki ekranowe opcjonalne | Twórca myśli tempem mówienia, nie pikselami |
+| 2026-12-13 | ASR: faster-whisper na CPU (int8), model „small” domyślnie, limit filmów na analizę wg profilu sprzętowego (1–8), tylko pierwsze 20 min, dźwięk kasowany od razu; status transkrypcji `asr` | Nie konkuruje z LLM o VRAM; ścieżka CPU-only działa wszędzie; transkrypcja 2 min audio w ~2 s (tiny) na maszynie dev |
+| 2026-12-13 | PyAV przypięty `<16` | faster-whisper 1.2 nie działa z PyAV 19 (`metadata_errors`) |
+| 2026-12-13 | Aktualizacja yt-dlp: wheel z PyPI sprawdzany SHA-256, rozpakowany do `<dane>/runtime/yt-dlp/<wersja>` i wstawiany na początek `sys.path` przy starcie; uszkodzona wersja → powrót do wbudowanej | Działa tak samo w venv i w spakowanym programie; nie wymaga reinstalacji |
+| 2026-12-13 | Katalog nisz to jedna lista kandydatów oceniana embeddingami — strony z innych nisz same spadają na koniec | Nie trzeba wybierać niszy ręcznie; dodanie strony to jeden wpis |
+| 2026-12-13 | Feed arXiv może być pusty (weekendy) — oznaczony `may_be_empty` i akceptowany przy weryfikacji | Inaczej odkrywanie w weekend odrzucałoby arXiv |
+| 2026-12-13 | Język interfejsu w `localStorage`, zmiana przeładowuje okno; daty i liczby wg języka | `t()` nie jest reaktywne; przeładowanie jest najprostsze i niezawodne |
+| 2026-12-13 | Pakowanie: PyInstaller w trybie folderu (nie jednego pliku) + Inno Setup instalujący per użytkownik (bez uprawnień administratora); yt-dlp dołączony jako pliki źródłowe | Szybszy start niż onefile; aktualizacja yt-dlp musi móc podmienić moduł; dane użytkownika poza folderem programu |
 
 ## Odpowiedzi użytkownika (2026-12-13)
 

@@ -11,7 +11,8 @@
     "videos": "Filmy",
     "trends": "Trendy",
     "channel": "Mój kanał",
-    "settings": "Ustawienia"
+    "settings": "Ustawienia",
+    "mainMenu": "Główne menu"
   },
   "theme": {
     "label": "Motyw",
@@ -365,6 +366,37 @@
       "quotaHelp": "Google daje 10 000 jednostek dziennie (limit odnawia się o 9:00 czasu polskiego). Jedno wyszukiwanie kosztuje 100 jednostek, szczegóły 50 filmów — 1. Gdy limit się skończy, program wraca do pracy bez klucza.",
       "usedToday": "Dziś zużyto {used} z {limit} jednostek",
       "limitLabel": "Program użyje najwyżej:"
+    },
+    "asr": {
+      "title": "Rozpoznawanie mowy (filmy bez napisów)",
+      "help": "Część zagranicznych filmów nie ma napisów, więc AI zna tylko ich tytuł i opis. Program może sam rozpoznać, co mówi autor: pobiera dźwięk (bez obrazu), zamienia go na tekst na Twoim komputerze i od razu kasuje plik. Najwyżej {n} filmów na analizę, do 20 minut każdy. Działa na procesorze, więc nie przeszkadza AI na karcie graficznej.",
+      "unavailable": "Biblioteka rozpoznawania mowy nie działa na tym komputerze.",
+      "enabled": "Rozpoznawaj mowę w filmach bez napisów",
+      "model": "Model rozpoznawania mowy",
+      "models": {
+        "tiny": "Najszybszy",
+        "base": "Szybki",
+        "small": "Dokładny (polecany)",
+        "medium": "Najdokładniejszy, wolny"
+      },
+      "download": "Pobierz model ({size} MB)",
+      "downloaded": "Model pobrany",
+      "needModel": "Pobierz model, żeby rozpoznawanie zaczęło działać.",
+      "privacy": "Model pobiera się raz z serwisu Hugging Face (publiczne pliki); nagrania nie wychodzą z komputera."
+    },
+    "ytdlp": {
+      "title": "Narzędzie do pobierania z YouTube",
+      "help": "Program korzysta z narzędzia yt-dlp. YouTube często się zmienia i stare wersje przestają działać, dlatego program sam pobiera nowsze — z oficjalnego serwisu PyPI, ze sprawdzeniem sumy kontrolnej.",
+      "version": "Używana wersja: {version}",
+      "upToDate": "aktualna",
+      "lastCheck": "Ostatnio sprawdzono {when}",
+      "restart": "Pobrano nowszą wersję ({version}). Zacznie działać po ponownym uruchomieniu programu.",
+      "check": "Sprawdź aktualizacje",
+      "auto": "Aktualizuj automatycznie (raz dziennie)"
+    },
+    "language": {
+      "title": "Język interfejsu",
+      "help": "Zmiana języka odświeża okno. Scenariusze i pomysły AI pisze w języku kanału, niezależnie od tego ustawienia; część komunikatów z analizy pozostaje po polsku."
     }
   },
   "jobs": {
@@ -408,7 +440,7 @@
     "regenerate": "Generuj ponownie",
     "saveVersion": "Zapisz wersję",
     "history": "Historia wersji",
-    "export": "Eksportuj .md",
+    "export": "Eksportuj",
     "exported": "Zapisano plik",
     "copy": "Kopiuj tekst",
     "status": "Status",
@@ -428,7 +460,10 @@
     "versionView": "Podgląd",
     "compare": "Porównaj z obecnym tekstem",
     "compareSame": "Ta wersja jest taka sama jak obecny tekst.",
-    "compareHelp": "Na czerwono tekst z wersji #{n}, którego już nie ma; na zielono to, co jest teraz (+{added} / −{removed} słów)."
+    "compareHelp": "Na czerwono tekst z wersji #{n}, którego już nie ma; na zielono to, co jest teraz (+{added} / −{removed} słów).",
+    "exportDocx": "Dokument Word (.docx)",
+    "exportPdf": "PDF (.pdf)",
+    "exportMd": "Markdown (.md)"
   },
   "materials": {
     "newsEmpty": "Brak nowości. Uruchom analizę na Pulpicie, a pojawią się tu streszczenia artykułów z Twojej niszy.",
@@ -449,7 +484,9 @@
     "original": "Oryginalny tytuł",
     "noTranscript": "bez transkrypcji — analiza z tytułu i opisu",
     "watch": "Obejrzyj na YouTube",
-    "read": "Czytaj artykuł"
+    "read": "Czytaj artykuł",
+    "asr": "tekst rozpoznany z mowy",
+    "asrHelp": "Film nie miał napisów — tekst rozpoznał program na Twoim komputerze. Mogą być w nim drobne błędy."
   },
   "profiles": {
     "label": "Kanał",
@@ -550,5 +587,37 @@
     "doneText": "Pierwsza analiza zakończona. Zobacz propozycje tematów albo pulpit.",
     "toDashboard": "Przejdź do pulpitu",
     "toIdeas": "Zobacz pomysły"
+  },
+  "prompter": {
+    "open": "Prompter",
+    "title": "Prompter",
+    "play": "Start",
+    "pause": "Pauza",
+    "restart": "Od początku",
+    "speed": "Tempo",
+    "slower": "Wolniej",
+    "faster": "Szybciej",
+    "wpm": "{n} słów/min",
+    "size": "Tekst",
+    "mirror": "Lustro",
+    "mirrorHelp": "Odwraca tekst w poziomie — do promptera ze szklaną szybą",
+    "cues": "Wskazówki ekranowe",
+    "fullscreen": "Pełny ekran",
+    "empty": "Scenariusz jest pusty.",
+    "keys": "Spacja albo kliknięcie — start/pauza · ↑/↓ — tempo · kółko myszy — przewijanie · Esc — zamknij"
+  },
+  "errors": {
+    "offline": "Brak połączenia z aplikacją",
+    "streamCut": "Odpowiedź AI urwała się"
+  },
+  "format": {
+    "millions": "{n} mln",
+    "thousands": "{n} tys.",
+    "justNow": "przed chwilą",
+    "minutesAgo": "{n} min temu",
+    "hoursAgo": "{n} godz. temu",
+    "yesterday": "wczoraj",
+    "daysAgo": "{n} dni temu",
+    "weeksAgo": "{n} tyg. temu"
   }
 }

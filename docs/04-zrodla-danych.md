@@ -36,10 +36,11 @@ klucza program wraca do ścieżki bez klucza.
   dziennie, resztę robić przez RSS + `videos.list`. Licznik zużycia w ustawieniach.
 - `outlier_score ≈ views / mediana_views_ostatnich_N_filmów_kanału`, skorygowane o wiek filmu
   (wyświetlenia/dzień w pierwszych dniach). Filmy < 24 h traktować ostrożnie.
-- Brak napisów → opcjonalny ASR (faster-whisper) na audio pobranym przez yt-dlp — tylko dla top filmów,
-  tylko gdy profil na to pozwala (GPU), plik audio kasowany po transkrypcji.
-- yt-dlp aktualizuje się często (YouTube zmienia stronę) — przypinać wersję, ale mieć w UI informację,
-  gdy kolektor zaczyna zwracać błędy („zaktualizuj yt-dlp”).
+- Brak napisów → opcjonalny ASR (faster-whisper na CPU, int8) na samym dźwięku pobranym przez yt-dlp — dla
+  najlepszych filmów z analizy, limit wg profilu sprzętowego (1–8 na analizę), tylko pierwsze 20 min; plik audio
+  kasowany od razu. Domyślnie wyłączony; model (75–1500 MB) pobierany z Hugging Face na żądanie.
+- yt-dlp aktualizuje się często (YouTube zmienia stronę) — program raz dziennie sprawdza PyPI i pobiera nowszą
+  wersję (sprawdzenie SHA-256), która działa po ponownym uruchomieniu; można to wyłączyć w Ustawienia → Aplikacja.
 - Szanować ToS: tylko dane publiczne, umiarkowane tempo, bez pobierania wideo (audio wyłącznie do lokalnej
   transkrypcji, opcjonalnie, z wyłącznikiem). Transkrypcje służą do analizy, scenariusze nie mogą kopiować
   cudzych tekstów — prompt pisarza wymaga własnych sformułowań.
@@ -52,7 +53,15 @@ stronach) i tych samych limitów. Wyszukiwania wykonywane są w każdym języku 
 (dla profilu testowego: en, de, es, ja), frazy tłumaczone przez `fast` i zapisywane do edycji.
 Japoński: słowa kluczowe i tytuły w CJK — embeddingi muszą być wielojęzyczne (bge-m3 radzi sobie z JA).
 
-## Katalog startowy: grafika komputerowa (tylko podpowiedź dla odkrywania)
+## Katalog startowy (tylko podpowiedź dla odkrywania)
+
+Od etapu 4 katalog (`collectors/catalog.py`) obejmuje też inne nisze: gaming, tech/sprzęt, kulinaria,
+foto/film, produkcję muzyki i programowanie (strony PL i EN), arXiv (cs.GR, cs.CV — feed bywa pusty w weekendy,
+stąd `may_be_empty`) i wydania z GitHuba (ComfyUI, Krita). Wszystkie wpisy są oceniane embeddingami względem
+profilu, więc strony z innych nisz same spadają na koniec. Strony bez działającego feedu zostały usunięte
+(sprawdzone 2026-12-13).
+
+### Grafika komputerowa
 
 Poniższe źródła to kandydaci dla profili o tematyce graficznej — przechodzą normalną ocenę SourceScout.
 Dla profilu testowego (Blender/3D, Photoshop/2D, AI w grafice) najwyżej oceniane powinny być źródła z tych

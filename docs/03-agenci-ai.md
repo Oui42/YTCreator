@@ -22,7 +22,7 @@ Agenci nie wskazują konkretnego modelu, tylko **rolę**. Profil sprzętowy mapu
 | `main` | analiza trendów, pomysły, analiza kanału | rozumowanie, dobry polski |
 | `writer` | scenariusze, akcje edytora | najlepszy polski i styl, dłuższy kontekst |
 | `embed` | embeddingi do deduplikacji, klastrów, podobieństwa | wielojęzyczny (PL+EN) |
-| `asr` (opcj.) | transkrypcja audio, gdy brak napisów | faster-whisper, GPU jeśli jest |
+| `asr` (opcj.) | transkrypcja audio, gdy brak napisów | faster-whisper na CPU (int8) — nie zajmuje VRAM; limit filmów na analizę wg profilu (`services/asr.PER_RUN`) |
 
 Na słabszym sprzęcie `main` i `writer` mogą być tym samym modelem (mniej przeładowań).
 
